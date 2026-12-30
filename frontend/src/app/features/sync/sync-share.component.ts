@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { CollectionOffer, FolderSummary } from '../../core/models/collection-sync.model';
+import { CapabilitiesService } from '../../core/services/capabilities.service';
 import { CollectionSyncService } from '../../core/services/collection-sync.service';
 import { ProfilesService } from '../../core/services/profiles.service';
 import { SyncService } from '../../core/services/sync.service';
@@ -32,6 +33,7 @@ export class SyncShareComponent {
   protected readonly i18n = inject(I18nService);
   private readonly sync = inject(SyncService);
   private readonly collectionSync = inject(CollectionSyncService);
+  protected readonly can = inject(CapabilitiesService).can;
   private readonly profiles = inject(ProfilesService);
 
   /** The profile picked in the selector; the active one until a pick. */

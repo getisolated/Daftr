@@ -68,6 +68,12 @@ pub async fn sync_pair(
     desktop(&app).sync.pair(code, address).await
 }
 
+/// « Se lier à un appareil » par le contenu de son QR code, scanné par le téléphone.
+#[tauri::command]
+pub async fn sync_pair_qr(app: AppHandle, content: String) -> IpcResult<LinkedDeviceDto> {
+    desktop(&app).sync.pair_with_qr(&content).await
+}
+
 /// Le partage de chaque profil avec chaque appareil de confiance.
 #[tauri::command]
 pub async fn sync_profile_shares(app: AppHandle) -> IpcResult<ProfileSharesDto> {

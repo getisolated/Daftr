@@ -12,6 +12,7 @@ const SHORT_DEVICE_ID_LENGTH = 8;
 const DEVICE_ICON_LABELS: Readonly<Record<DeviceIcon, TranslationKey>> = {
   laptop: 'sync.device.laptop',
   desktop: 'sync.device.desktop',
+  phone: 'sync.device.phone',
   device: 'sync.device.unknown',
 };
 
@@ -162,6 +163,8 @@ export function deviceIcon(kind: DeviceKind): DeviceIcon {
       return 'laptop';
     case 'desktop':
       return 'desktop';
+    case 'phone':
+      return 'phone';
     case 'unknown':
       return 'device';
   }

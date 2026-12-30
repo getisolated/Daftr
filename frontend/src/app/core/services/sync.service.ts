@@ -178,7 +178,15 @@ export class SyncService implements OnDestroy {
 
   /** "Link to a device": the code shown by the other device, and its address when it is not found on the network. */
   async pair(code: string, address: string | null): Promise<void> {
-    const device = await this.bridge.pair(code, address);
+    await this.linked(await this.bridge.pair(code, address));
+  }
+
+  /** "Scan the QR code" of a phone. */
+  async pairWithQr(content: string): Promise<void> {
+    await this.linked(await this.bridge.pairWithQr(content));
+  }
+
+  private async linked(device: LinkedDevice): Promise<void> {
     this.noticeLinked(device);
     await Promise.all([this.refresh(), this.reloadDevices()]);
   }

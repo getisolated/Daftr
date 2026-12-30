@@ -166,7 +166,21 @@ Xiaomi M2101K9G, Android 12, WebView 159, version de débogage.
 | Démarrage à froid < 2 s | ✅ environ 1,5 s (3 essais) |
 | Zones système | ✅ Marges posées par l'activité Android (barres, encoche, clavier) : sans elles, la barre du haut est inatteignable |
 | Saisie dans CodeMirror | ✅ Utilisable. Correction coupée par défaut par CodeMirror : réactivée sur écran tactile, vérifiée avec Gboard |
-| Découverte mDNS, appairage, reprise après veille | ⚠️ **Non testés**, par choix : le Wi-Fi utilisé isole les appareils. Le fonctionnement sur Android reste à prouver au lot 6 |
+| Découverte mDNS, appairage, reprise après veille | ⚠️ **Non testés**, par choix : le Wi-Fi utilisé isole les appareils. Appairage vérifié depuis au lot 6, sur émulateur |
+
+### Synchronisation LAN (lot 6)
+
+- **Liaison** : « Scanner le QR code » (`tauri-plugin-barcode-scanner`, caméra derrière la page), « Saisir un code », ou code du téléphone montré à l'autre appareil.
+- **Collections** : le téléphone ne les annonce pas dans `Hello` ; les autres appareils ne lui en proposent aucune.
+- **Type** : `DeviceKind::Phone`. Une version plus ancienne de Daftr l'affiche comme « appareil inconnu ».
+
+| Point | Résultat (2026-12-30) |
+|---|---|
+| Liaison par le contenu d'un QR code, réception d'un profil, notes dans les deux sens | ✅ Émulateur Android et moteur de synchronisation réel sur PC |
+| Affichage de la caméra, autorisation accordée, retour | ✅ Émulateur |
+| Autorisation refusée, QR code étranger, appareil injoignable | ✅ Interface seulement, dans un navigateur avec une caméra simulée |
+| Lecture d'un vrai QR code par la caméra | ⚠️ À essayer sur un téléphone |
+| Découverte mDNS, reprise après veille | ⚠️ **Non testées** : l'émulateur est isolé du réseau et le Wi-Fi utilisé isole les appareils |
 
 ### Publication : deux pipelines, deux versions
 

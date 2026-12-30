@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, computed, effect, inject, signal, untracked } from '@angular/core';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { CompactLayoutService } from '../../core/services/compact-layout.service';
+import { ViewportService } from '../../core/services/viewport.service';
 import { SyncService } from '../../core/services/sync.service';
 import { formatPairingCode, needsNewPairingCode, pairingAddresses, svgDataUrl } from '../../core/utils/sync.util';
 import { pairingCountdown } from './pairing-countdown';
@@ -17,9 +19,17 @@ import { SyncJoinFormComponent } from './sync-join-form.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (joining()) {
-      <app-sync-join-form (joined)="joining.set(false)" (cancelled)="joining.set(false)" />
+      <app-sync-join-form (joined)="onJoined()" (cancelled)="setJoining(false)" />
     } @else {
       <h3 class="section">{{ i18n.t('sync.screen.pair') }}</h3>
+      @if (hasCamera) {
+        <button class="btn scan" type="button" (click)="layout.setPairing('scan')">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 4h5L16 6.5h4A1.5 1.5 0 0 1 21.5 8v10.5A1.5 1.5 0 0 1 20 20H4a1.5 1.5 0 0 1-1.5-1.5V8A1.5 1.5 0 0 1 4 6.5h4z"/><circle cx="12" cy="13" r="3.8"/></svg>
+          {{ i18n.t('sync.scan.title') }}
+        </button>
+        <button class="link" type="button" (click)="setJoining(true)">{{ i18n.t('sync.pairing.enterCode') }}</button>
+        <p class="hint or">{{ i18n.t('sync.scan.orShow') }}</p>
+      }
       <div class="pairing">
         @if (liveTicket(); as current) {
           <img class="qr" [src]="qrUrl()" [alt]="i18n.t('sync.pairing.qrAlt')" width="176" height="176" />
@@ -42,7 +52,9 @@ import { SyncJoinFormComponent } from './sync-join-form.component';
             <span class="hint">{{ i18n.t('sync.pairing.preparing') }}</span>
           </div>
         }
-        <button class="link" type="button" (click)="joining.set(true)">{{ i18n.t('sync.pairing.enterCode') }}</button>
+        @if (!hasCamera) {
+          <button class="link" type="button" (click)="setJoining(true)">{{ i18n.t('sync.pairing.enterCode') }}</button>
+        }
       </div>
     }
   `,
@@ -66,14 +78,19 @@ import { SyncJoinFormComponent } from './sync-join-form.component';
     /* Same height as the QR code: the block does not jump when the code arrives */
     .placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 220px; }
     .link { margin-top: 8px; }
+    .scan { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; }
+    .or { margin: 8px 0 0; text-align: center; }
   `],
 })
 export class SyncPairingPanelComponent implements OnDestroy {
   protected readonly i18n = inject(I18nService);
   private readonly sync = inject(SyncService);
+  protected readonly layout = inject(CompactLayoutService);
 
   /** "Enter a code": the form replaces the code, whose pairing mode is closed meanwhile. */
-  protected readonly joining = signal(false);
+  protected readonly joining = computed(() => this.layout.pairingPage() === 'join' || this.joiningHere());
+  private readonly joiningHere = signal(false);
+  protected readonly hasCamera = inject(ViewportService).mobile;
   private readonly starting = signal(false);
   protected readonly pairingError = signal<string | null>(null);
 
@@ -109,6 +126,20 @@ export class SyncPairingPanelComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     void this.stopPairing();
+  }
+
+  protected onJoined(): void {
+    this.joiningHere.set(false);
+    this.layout.setPairing(null);
+  }
+
+  /** On a phone the entry of a code is a page: the back button of the system leaves it. */
+  protected setJoining(joining: boolean): void {
+    if (this.hasCamera) {
+      this.layout.setPairing(joining ? 'join' : 'link');
+    } else {
+      this.joiningHere.set(joining);
+    }
   }
 
   protected formattedCode(code: string): string {

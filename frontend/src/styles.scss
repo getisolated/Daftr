@@ -600,3 +600,11 @@ html.overlay-mode body {
 ::highlight(daftr-find-current) {
   background-color: rgba(255, 213, 0, 0.4);
 }
+
+// Scanning a QR code: the camera is drawn behind the webview, only the page of the scan stays over it
+html.scanning {
+  &, body, app-sync-screen .dialog { background: transparent !important; }
+  body * { visibility: hidden !important; }
+  app-sync-screen .dialog, app-sync-screen .dialog * { visibility: visible !important; }
+  app-sync-screen .header { background: var(--daftr-bg); }
+}

@@ -11,6 +11,8 @@ pub enum DeviceKind {
     Laptop,
     /// Ordinateur fixe (aucune batterie).
     Desktop,
+    /// Téléphone ou tablette.
+    Phone,
 }
 
 impl DeviceKind {
@@ -32,12 +34,13 @@ impl DeviceKind {
         }
     }
 
-    /// Nom stable du type (`unknown`, `laptop`, `desktop`), pour les fichiers.
+    /// Nom stable du type (`unknown`, `laptop`, `desktop`, `phone`), pour les fichiers.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Unknown => "unknown",
             Self::Laptop => "laptop",
             Self::Desktop => "desktop",
+            Self::Phone => "phone",
         }
     }
 
@@ -47,12 +50,14 @@ impl DeviceKind {
     /// use domain::sync::DeviceKind;
     ///
     /// assert_eq!(DeviceKind::parse("laptop"), DeviceKind::Laptop);
-    /// assert_eq!(DeviceKind::parse("phone"), DeviceKind::Unknown);
+    /// assert_eq!(DeviceKind::parse("phone"), DeviceKind::Phone);
+    /// assert_eq!(DeviceKind::parse("watch"), DeviceKind::Unknown);
     /// ```
     pub fn parse(name: &str) -> Self {
         match name {
             "laptop" => Self::Laptop,
             "desktop" => Self::Desktop,
+            "phone" => Self::Phone,
             _ => Self::Unknown,
         }
     }
@@ -64,7 +69,12 @@ mod tests {
 
     #[test]
     fn names_round_trip() {
-        for kind in [DeviceKind::Unknown, DeviceKind::Laptop, DeviceKind::Desktop] {
+        for kind in [
+            DeviceKind::Unknown,
+            DeviceKind::Laptop,
+            DeviceKind::Desktop,
+            DeviceKind::Phone,
+        ] {
             assert_eq!(DeviceKind::parse(kind.as_str()), kind);
         }
     }

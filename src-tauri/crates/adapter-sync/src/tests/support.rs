@@ -86,12 +86,23 @@ pub(crate) fn test_timings() -> Timings {
 
 /// Un appareil sur `network`, avec la politique d'adresses `policy`.
 pub(crate) fn device_with(network: &Arc<MemoryNetwork>, name: &str, policy: AddrPolicy) -> Device {
-    build_device(network, name, policy, DeviceKind::Unknown)
+    build_device(network, name, policy, DeviceKind::Unknown, true)
 }
 
 /// Un appareil de type `kind`.
 pub(crate) fn device_of_kind(network: &Arc<MemoryNetwork>, name: &str, kind: DeviceKind) -> Device {
-    build_device(network, name, AddrPolicy::LanAndLoopback, kind)
+    build_device(network, name, AddrPolicy::LanAndLoopback, kind, true)
+}
+
+/// Un téléphone : il n'a pas de collections.
+pub(crate) fn phone(network: &Arc<MemoryNetwork>, name: &str) -> Device {
+    build_device(
+        network,
+        name,
+        AddrPolicy::LanAndLoopback,
+        DeviceKind::Phone,
+        false,
+    )
 }
 
 fn build_device(
@@ -99,6 +110,7 @@ fn build_device(
     name: &str,
     policy: AddrPolicy,
     device_kind: DeviceKind,
+    collections: bool,
 ) -> Device {
     let identity = DeviceIdentity::generate().unwrap();
     let name = DeviceName::parse(name).unwrap();
@@ -117,6 +129,7 @@ fn build_device(
         policy,
         timings: test_timings(),
         device_kind,
+        collections,
         ..EngineConfig::new(name.clone())
     };
     let deps = EngineDeps {

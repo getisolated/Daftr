@@ -50,4 +50,4 @@ export interface SyncIndicator {
 }
 
 /** Icon drawn for a device. */
-export type DeviceIcon = 'laptop' | 'desktop' | 'device';
+export type DeviceIcon = 'laptop' | 'desktop' | 'phone' | 'device';

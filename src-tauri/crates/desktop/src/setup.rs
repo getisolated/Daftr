@@ -100,6 +100,16 @@ fn pdf_renderer(_app: &AppHandle) -> Arc<dyn PdfRenderer> {
     Arc::new(Unavailable)
 }
 
+/// Type de cet appareil. Un téléphone a lui aussi une batterie : elle ne départage que les
+/// ordinateurs.
+fn device_kind() -> DeviceKind {
+    if cfg!(mobile) {
+        DeviceKind::Phone
+    } else {
+        DeviceKind::from_battery(platform::power::battery_presence())
+    }
+}
+
 /// Le moteur de synchronisation, arrêté : l'identité de l'appareil est chargée (créée au
 /// premier lancement) car toute base de profil s'ouvre avec sa clé.
 fn build_sync(app: &AppHandle, directory: &Path, services: &Services) -> anyhow::Result<SyncState> {
@@ -109,7 +119,8 @@ fn build_sync(app: &AppHandle, directory: &Path, services: &Services) -> anyhow:
         DeviceName::parse(&settings.sync_device_name).unwrap_or_else(|| host_name.clone());
     let config = EngineConfig {
         port: settings.sync_port,
-        device_kind: DeviceKind::from_battery(platform::power::battery_presence()),
+        device_kind: device_kind(),
+        collections: cfg!(desktop),
         ..EngineConfig::new(device_name)
     };
 

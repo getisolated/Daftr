@@ -298,12 +298,16 @@ impl<P: ProfileKey> Session<P> {
             .stores
             .run(move |profiles| stores::shared_spaces(profiles, &remote))
             .await?;
+        let mut features = FEATURE_PROFILE_INFO | FEATURE_REMOVED;
+        if self.shared.config.collections {
+            features |= FEATURE_COLLECTIONS;
+        }
         let hello = Hello {
             protocol: PROTOCOL_VERSION,
             name: self.shared.state().device_name.as_str().to_owned(),
             spaces: spaces.keys().map(|space| *space.as_bytes()).collect(),
             kind: self.shared.config.device_kind,
-            features: FEATURE_COLLECTIONS | FEATURE_PROFILE_INFO | FEATURE_REMOVED,
+            features,
         };
         self.send(&Message::Hello(hello)).await?;
 

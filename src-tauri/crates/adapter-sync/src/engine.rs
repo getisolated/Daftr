@@ -92,6 +92,9 @@ pub struct EngineConfig {
     pub device_name: DeviceName,
     /// Type de cet appareil, annoncé dans `Hello`.
     pub device_kind: DeviceKind,
+    /// Accepte les collections partagées (annoncé dans `Hello`) : faux sur un appareil qui n'a
+    /// pas de dossiers à y rattacher, à qui personne n'en propose alors.
+    pub collections: bool,
     /// Port d'écoute (0 : choisi par le système, pour les tests).
     pub port: u16,
     /// Adresses d'écoute : toutes les interfaces par défaut.
@@ -109,6 +112,7 @@ impl EngineConfig {
         Self {
             device_name,
             device_kind: DeviceKind::Unknown,
+            collections: true,
             port: DEFAULT_PORT,
             bind: vec![
                 IpAddr::V6(Ipv6Addr::UNSPECIFIED),

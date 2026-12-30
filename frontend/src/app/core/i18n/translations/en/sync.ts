@@ -4,7 +4,7 @@ export const EN_SYNC = {
   'sync.settings.status.title': 'State',
   'sync.settings.status.description': 'Your devices sync by themselves, in real time, while they are on the same local network. Nothing goes through the Internet.',
   'sync.settings.deviceName.title': 'Device Name',
-  'sync.settings.deviceName.description': 'Name of this computer on your other devices. Leave empty to use the name of the computer.',
+  'sync.settings.deviceName.description': 'Name of this device on your other devices. Leave empty to use the name given by the system.',
   'sync.settings.port.title': 'Port',
   'sync.settings.port.description': 'TCP port of the sync on the local network, from 1024 to 65535. The firewall rule set up by the installer only covers the default port, 47820.',
   'sync.settings.paused.title': 'Pause',
@@ -72,15 +72,16 @@ export const EN_SYNC = {
   'sync.devices.absent': 'Not on this network',
   'sync.devices.remove': 'Remove Device',
   'sync.devices.removeTitle': 'Remove {name}?',
-  'sync.devices.removeMessage': '{name} will no longer sync with this computer, for any profile. This is final: linking it again takes a new code. The notes already copied to {name} stay there.',
+  'sync.devices.removeMessage': '{name} will no longer sync with this device, for any profile. This is final: linking it again takes a new code. The notes already copied to {name} stay there.',
 
   // Kinds of device (icon next to the name)
   'sync.device.laptop': 'Laptop',
   'sync.device.desktop': 'Desktop computer',
+  'sync.device.phone': 'Phone',
   'sync.device.unknown': 'Device',
 
   // Notifications
-  'sync.toast.linked': '{name} is now linked to this computer.',
+  'sync.toast.linked': '{name} is now linked to this device.',
   'sync.toast.initialDone': 'Initial sync of “{profile}” done.',
   'sync.toast.deviceRemoved': '“{name}” removed you from its devices: synchronization with this device is stopped',
   'sync.toast.profileReceived': 'Profile “{name}” received from {device}',
@@ -90,6 +91,12 @@ export const EN_SYNC = {
   'sync.toast.dismiss': 'Dismiss',
 
   // Synchronization screen
+  'sync.scan.title': 'Scan the QR code',
+  'sync.scan.orShow': 'Or show this code to the other device:',
+  'sync.scan.instructions': 'Point at the QR code shown on the other device, in Synchronization.',
+  'sync.scan.denied': 'Camera access denied',
+  'sync.scan.deniedHint': 'Allow the camera for Daftr in the settings of the phone to scan the QR code, or enter the code shown on the other device.',
+  'sync.scan.openSettings': 'Open settings',
   'sync.pairing.enterCode': 'Enter a code',
   'sync.pairing.preparing': 'Preparing the code…',
   'sync.pairing.retry': 'Retry',

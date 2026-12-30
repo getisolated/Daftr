@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, computed, effect, inject, signal, untracked } from '@angular/core';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { TranslationKey } from '../../core/i18n/translations';
 import { CompactLayoutService } from '../../core/services/compact-layout.service';
 import { SyncService } from '../../core/services/sync.service';
 import { SyncDevicesComponent } from './sync-devices.component';
 import { SyncPairingPanelComponent } from './sync-pairing-panel.component';
+import { SyncScanComponent } from './sync-scan.component';
 import { SyncShareComponent } from './sync-share.component';
 
 /**
@@ -14,7 +16,7 @@ import { SyncShareComponent } from './sync-share.component';
 @Component({
   selector: 'app-sync-screen',
   standalone: true,
-  imports: [SyncShareComponent, SyncDevicesComponent, SyncPairingPanelComponent],
+  imports: [SyncShareComponent, SyncDevicesComponent, SyncPairingPanelComponent, SyncScanComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown.escape)': 'onEscape()',
@@ -28,8 +30,8 @@ import { SyncShareComponent } from './sync-share.component';
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
           </button>
         }
-        <h2 class="title">{{ i18n.t(pairingPage() ? 'sync.screen.pair' : 'sync.screen.title') }}</h2>
-        @if (indicator(); as shown) {
+        <h2 class="title">{{ i18n.t(titleKey()) }}</h2>
+        @if (!scanning() && indicator(); as shown) {
           <span class="status" [title]="shown.reason ?? ''">
             <span class="dot" [class]="shown.tone"></span>
             {{ shown.label }}
@@ -39,6 +41,9 @@ import { SyncShareComponent } from './sync-share.component';
           <button class="close" type="button" [attr.aria-label]="i18n.t('sync.screen.close')" [title]="i18n.t('sync.screen.close')" (click)="close()">✕</button>
         }
       </header>
+      @if (scanning()) {
+        <app-sync-scan (linked)="layout.setPairing(null)" (enterCode)="layout.setPairing('join')" />
+      } @else {
       <div class="columns">
         @if (!pairingPage()) {
         <div class="left" [class.returned]="returned()">
@@ -58,6 +63,7 @@ import { SyncShareComponent } from './sync-share.component';
           </aside>
         }
       </div>
+      }
     </div>
   `,
   styleUrls: ['../profiles/profile-dialog.scss', './sync-screen-ui.scss', './sync-screen.component.scss'],
@@ -65,14 +71,21 @@ import { SyncShareComponent } from './sync-share.component';
 export class SyncScreenComponent implements OnDestroy {
   protected readonly i18n = inject(I18nService);
   private readonly sync = inject(SyncService);
-  private readonly layout = inject(CompactLayoutService);
+  protected readonly layout = inject(CompactLayoutService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly indicator = this.sync.indicator;
 
   protected readonly compact = this.layout.compact;
   /** On a phone "Link a device" is a page of its own: the pairing mode only opens there. */
-  protected readonly pairingPage = computed(() => this.compact() && this.layout.pairingOpen());
+  protected readonly pairingPage = computed(() => this.compact() && this.layout.pairingPage() !== null);
+  protected readonly scanning = computed(() => this.layout.pairingPage() === 'scan');
+  protected readonly titleKey = computed<TranslationKey>(() => {
+    if (this.scanning()) {
+      return 'sync.scan.title';
+    }
+    return this.pairingPage() ? 'sync.screen.pair' : 'sync.screen.title';
+  });
   protected readonly returned = signal(false);
   private readonly deviceCount = computed(() => this.sync.trustedDevices().length);
 
@@ -82,24 +95,24 @@ export class SyncScreenComponent implements OnDestroy {
     effect(() => {
       const count = this.deviceCount();
       if (count > known) {
-        untracked(() => this.layout.setPairing(false));
+        untracked(() => this.layout.setPairing(null));
       }
       known = count;
     });
   }
 
   ngOnDestroy(): void {
-    this.layout.setPairing(false);
+    this.layout.setPairing(null);
   }
 
   protected openPairing(): void {
     this.returned.set(true);
-    this.layout.setPairing(true);
+    this.layout.setPairing('link');
   }
 
   protected back(): void {
-    if (this.pairingPage()) {
-      this.layout.setPairing(false);
+    if (this.layout.pairingPage() !== null) {
+      this.layout.leavePairingPage();
     } else {
       this.close();
     }

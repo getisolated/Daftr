@@ -113,6 +113,7 @@ describe('identity of a device', () => {
   it('draws each kind of device, the generic device when the kind is unknown', () => {
     expect(deviceIcon('laptop')).toBe('laptop');
     expect(deviceIcon('desktop')).toBe('desktop');
+    expect(deviceIcon('phone')).toBe('phone');
     expect(deviceIcon('unknown')).toBe('device');
   });
 

@@ -62,6 +62,7 @@ pub fn run() -> anyhow::Result<()> {
     platform::logging::init_logging("info").map_err(|error| anyhow::anyhow!(error))?;
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_barcode_scanner::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())

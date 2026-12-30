@@ -3,7 +3,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { DeviceKind } from '../../core/models/sync.model';
 import { deviceIcon, deviceIconLabel } from '../../core/utils/sync.util';
 
-/** Icon of a device kind: laptop, desktop monitor, or a generic device when the kind is unknown. */
+/** Icon of a device kind: laptop, desktop monitor, phone, or a generic device when the kind is unknown. */
 @Component({
   selector: 'app-device-icon',
   standalone: true,
@@ -23,6 +23,10 @@ import { deviceIcon, deviceIconLabel } from '../../core/utils/sync.util';
         @case ('desktop') {
           <rect x="3" y="4" width="18" height="12" rx="1.5"/>
           <path d="M8 20h8M12 16v4"/>
+        }
+        @case ('phone') {
+          <rect x="7" y="2.5" width="10" height="19" rx="2"/>
+          <path d="M11 18.5h2"/>
         }
         @case ('device') {
           <rect x="2" y="5" width="13" height="10" rx="1.5"/>

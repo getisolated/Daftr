@@ -57,6 +57,11 @@ export class SyncBridgeService {
     return this.required(() => call('sync_pair', { code, address }));
   }
 
+  /** Links to the device whose QR code was scanned: its addresses, its key and its code are in it. */
+  pairWithQr(content: string): Promise<LinkedDevice> {
+    return this.required(() => call('sync_pair_qr', { content }));
+  }
+
   /** Removes a device for good: only a new pairing lets it back. */
   removeDevice(deviceKey: string): Promise<void> {
     return this.required(() => call('sync_remove_device', { deviceKey }));

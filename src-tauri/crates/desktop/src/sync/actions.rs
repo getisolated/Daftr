@@ -138,6 +138,13 @@ impl SyncState {
         Ok(linked_device(&key, &name))
     }
 
+    /// « Se lier à un appareil » par le contenu de son QR code.
+    pub async fn pair_with_qr(&self, content: &str) -> IpcResult<LinkedDeviceDto> {
+        let LinkedDevice { key, name } =
+            self.engine.pair_with_qr(content).await.map_err(ipc_error)?;
+        Ok(linked_device(&key, &name))
+    }
+
     /// Partage le profil avec l'appareil (`shared`) ou arrête de le partager. Partager crée
     /// l'espace du profil au besoin et le propose à l'appareil, qui en crée un clone sans rien
     /// demander ; arrêter le retire de l'espace (ce que l'appareil a déjà copié lui reste).

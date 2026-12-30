@@ -131,6 +131,8 @@ pub enum DeviceKindDto {
     Laptop,
     /// Ordinateur fixe.
     Desktop,
+    /// Téléphone ou tablette.
+    Phone,
 }
 
 impl From<DeviceKind> for DeviceKindDto {
@@ -139,6 +141,7 @@ impl From<DeviceKind> for DeviceKindDto {
             DeviceKind::Unknown => Self::Unknown,
             DeviceKind::Laptop => Self::Laptop,
             DeviceKind::Desktop => Self::Desktop,
+            DeviceKind::Phone => Self::Phone,
         }
     }
 }

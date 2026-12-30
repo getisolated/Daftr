@@ -6,7 +6,7 @@ export const FR_SYNC: Record<keyof typeof EN_SYNC, string> = {
   'sync.settings.status.title': 'État',
   'sync.settings.status.description': 'Vos appareils se synchronisent tout seuls, en temps réel, quand ils sont sur le même réseau local. Rien ne passe par Internet.',
   'sync.settings.deviceName.title': 'Nom de l’appareil',
-  'sync.settings.deviceName.description': 'Nom de cet ordinateur sur vos autres appareils. Laissez vide pour utiliser le nom de l’ordinateur.',
+  'sync.settings.deviceName.description': 'Nom de cet appareil sur vos autres appareils. Laissez vide pour utiliser le nom donné par le système.',
   'sync.settings.port.title': 'Port',
   'sync.settings.port.description': 'Port TCP de la synchronisation sur le réseau local, de 1024 à 65535. La règle de pare-feu posée par l’installateur ne couvre que le port par défaut, 47820.',
   'sync.settings.paused.title': 'Pause',
@@ -74,15 +74,16 @@ export const FR_SYNC: Record<keyof typeof EN_SYNC, string> = {
   'sync.devices.absent': 'Absent de ce réseau',
   'sync.devices.remove': 'Retirer l’appareil',
   'sync.devices.removeTitle': 'Retirer {name} ?',
-  'sync.devices.removeMessage': '{name} ne se synchronisera plus avec cet ordinateur, pour aucun profil. C’est définitif : le lier à nouveau demandera un nouveau code. Les notes déjà copiées sur {name} y restent.',
+  'sync.devices.removeMessage': '{name} ne se synchronisera plus avec cet appareil, pour aucun profil. C’est définitif : le lier à nouveau demandera un nouveau code. Les notes déjà copiées sur {name} y restent.',
 
   // Types d’appareil (icône à côté du nom)
   'sync.device.laptop': 'Ordinateur portable',
   'sync.device.desktop': 'Ordinateur fixe',
+  'sync.device.phone': 'Téléphone',
   'sync.device.unknown': 'Appareil',
 
   // Notifications
-  'sync.toast.linked': '{name} est maintenant lié à cet ordinateur.',
+  'sync.toast.linked': '{name} est maintenant lié à cet appareil.',
   'sync.toast.initialDone': 'Synchronisation initiale de « {profile} » terminée.',
   'sync.toast.deviceRemoved': '« {name} » vous a retiré de ses appareils : la synchronisation avec cet appareil est arrêtée',
   'sync.toast.profileReceived': 'Profil « {name} » reçu depuis {device}',
@@ -92,6 +93,12 @@ export const FR_SYNC: Record<keyof typeof EN_SYNC, string> = {
   'sync.toast.dismiss': 'Fermer',
 
   // Écran « Synchronisation »
+  'sync.scan.title': 'Scanner le QR code',
+  'sync.scan.orShow': 'Ou montrez ce code à l’autre appareil :',
+  'sync.scan.instructions': 'Visez le QR code affiché sur l’autre appareil, dans Synchronisation.',
+  'sync.scan.denied': 'Accès à l’appareil photo refusé',
+  'sync.scan.deniedHint': 'Autorisez l’appareil photo pour Daftr dans les réglages du téléphone pour scanner le QR code, ou saisissez le code affiché sur l’autre appareil.',
+  'sync.scan.openSettings': 'Ouvrir les réglages',
   'sync.pairing.enterCode': 'Saisir un code',
   'sync.pairing.preparing': 'Préparation du code…',
   'sync.pairing.retry': 'Réessayer',

@@ -97,6 +97,7 @@ pub fn handler() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         sync::sync_start_pairing,
         sync::sync_stop_pairing,
         sync::sync_pair,
+        sync::sync_pair_qr,
         sync::sync_profile_shares,
         sync::sync_set_profile_shared,
         sync::sync_remove_device,

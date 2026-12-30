@@ -19,6 +19,7 @@
       <p class="warn" role="note"><span aria-hidden="true">⚠</span> {{ i18n.t('sync.screen.passwordNotice') }}</p>
     }
 
+    @if (can.collections) {
     <h4 class="sub">{{ i18n.t('sync.screen.collections') }}</h4>
     @for (row of rows(); track row.id) {
       <ng-container *ngTemplateOutlet="matrixRow; context: { row, strong: false }" />
@@ -53,6 +54,7 @@
       @for (offer of offersWithoutProfile(); track offer.device.key + offer.syncId) {
         <app-sync-offer-row [offer]="offer" [profileOptions]="profileOptions()" [defaultProfile]="defaultProfileOf(offer)" />
       }
+    }
     }
   </div>
 }
