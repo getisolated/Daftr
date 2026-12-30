@@ -13,8 +13,8 @@
 }
 
 :root,
-:root[data-theme='dark'],
-.theme-swatch[data-theme='dark'] {
+.theme-swatch[data-theme='dark'],
+:root[data-theme='dark'] {
   color-scheme: dark;
   // Brand colour of the Daftr logotype (settings): white on dark themes, the brand purple on light ones
   --daftr-brand: #ffffff;
@@ -88,8 +88,8 @@
 }
 
 // "Default Light Modern"
-:root[data-theme='light'],
-.theme-swatch[data-theme='light'] {
+.theme-swatch[data-theme='light'],
+:root[data-theme='light'] {
   color-scheme: light;
   --daftr-brand: #5b3fa3;
 
@@ -155,8 +155,8 @@
 }
 
 // Solarized Light (Ethan Schoonover's palette)
-:root[data-theme='solarized-light'],
-.theme-swatch[data-theme='solarized-light'] {
+.theme-swatch[data-theme='solarized-light'],
+:root[data-theme='solarized-light'] {
   color-scheme: light;
   --daftr-brand: #5b3fa3;
 
@@ -222,8 +222,8 @@
 }
 
 // Composed for the app: lavender-tinted whites, violet accents
-:root[data-theme='violet-light'],
-.theme-swatch[data-theme='violet-light'] {
+.theme-swatch[data-theme='violet-light'],
+:root[data-theme='violet-light'] {
   color-scheme: light;
   --daftr-brand: #5b3fa3;
 
@@ -289,8 +289,8 @@
 }
 
 // GitHub Light (Primer)
-:root[data-theme='github-light'],
-.theme-swatch[data-theme='github-light'] {
+.theme-swatch[data-theme='github-light'],
+:root[data-theme='github-light'] {
   color-scheme: light;
   --daftr-brand: #5b3fa3;
 
@@ -356,8 +356,8 @@
 }
 
 // GitHub Dark Dimmed (Primer)
-:root[data-theme='github-dark-dimmed'],
-.theme-swatch[data-theme='github-dark-dimmed'] {
+.theme-swatch[data-theme='github-dark-dimmed'],
+:root[data-theme='github-dark-dimmed'] {
   color-scheme: dark;
   --daftr-brand: #ffffff;
 
