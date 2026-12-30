@@ -82,7 +82,7 @@ export function describeTableAtCursor(state: EditorState): TableCursorInfo | nul
 // ─── Editing ─────────────────────────────────────────────────────────────────
 
 /** Rewrites the table with aligned pipes and selects the content of cell (`row`, `col`). */
-function commitTable(view: EditorView, table: TableRange, model: TableModel, row: number, col: number, caretInCell?: number): void {
+function commitTable(view: EditorView, table: TableRange, model: TableModel, row: number, col: number, caretInCell?: number, scrollIntoView = true): void {
   const { text, cells } = serializeTable(model);
   const span = cells[row]![col]!;
   const anchor = table.from + (caretInCell === undefined ? span.from : span.from + Math.min(caretInCell, span.to - span.from));
@@ -91,12 +91,12 @@ function commitTable(view: EditorView, table: TableRange, model: TableModel, row
   view.dispatch({
     changes: text === table.text ? undefined : { from: table.from, to: table.to, insert: text },
     selection: { anchor, head },
-    scrollIntoView: true,
+    scrollIntoView,
   });
 }
 
 /** Aligns the pipes of the table holding the cursor, keeping the caret at the same place in its cell. */
-export function formatTableAtCursor(view: EditorView): boolean {
+export function formatTableAtCursor(view: EditorView, scrollIntoView = true): boolean {
   const head = view.state.selection.main.head;
   const table = tableAtPos(view.state, head);
   const parsed = table ? parseTable(table.text) : null;
@@ -112,7 +112,7 @@ export function formatTableAtCursor(view: EditorView): boolean {
   const onDelimiter = lineIndex === 1;
   const caretInCell = !span || onDelimiter ? 0 : Math.max(0, offset - parsed.lineStarts[lineIndex]! - span.from);
 
-  commitTable(view, table, parsed.model, row, col, caretInCell);
+  commitTable(view, table, parsed.model, row, col, caretInCell, scrollIntoView);
 
   return true;
 }
@@ -451,7 +451,8 @@ const tableKeymap = keymap.of([
 
 const tableDomHandlers = EditorView.domEventHandlers({
   blur(_event, view) {
-    formatTableAtCursor(view);
+    // Leaving the editor must not bring a view scrolled elsewhere back to the table
+    formatTableAtCursor(view, false);
 
     return false;
   },

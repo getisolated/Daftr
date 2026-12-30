@@ -38,3 +38,16 @@ export function remoteTransaction(state: EditorState, base: string, remote: stri
 
   return { changes, annotations: [Transaction.addToHistory.of(false), Transaction.remote.of(true)] };
 }
+
+/**
+ * Transaction showing the text of a file reloaded from the disk: only what differs is replaced, so the cursor and the
+ * view stay where they are (replacing the whole document sends both elsewhere). `null` when nothing differs. Unlike a
+ * remote merge, it stays in the undo history.
+ */
+export function reloadTransaction(state: EditorState, content: string): TransactionSpec | null {
+  const local = state.doc.toString();
+  // The editor splits the lines itself: a CRLF file must be compared as the editor holds it
+  const changes = remoteChanges(local, local, content.replace(/\r\n?/g, '\n'));
+
+  return changes ? { changes, annotations: Transaction.remote.of(true) } : null;
+}
