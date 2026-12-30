@@ -77,9 +77,10 @@ import { findSampleNotesToGather } from './core/utils/sample-notes.util';
             <app-backlinks-panel />
           }
         </div>
+        <!-- Beside the page, not over it: every change shows at once -->
+        <app-settings />
       </div>
       <app-palette />
-      <app-settings />
       @if (updateDialog(); as dialog) {
         <app-confirm-dialog
           [title]="dialog.title"
@@ -325,7 +326,7 @@ export class AppComponent implements OnInit, OnDestroy {
     bind('editor.replace', () => { if (this.activeNoteId() !== null) this.editorRef?.openSearch(true); });
     bind('editor.preview', () => { if (this.activeNoteId() !== null) this.editorRef?.togglePreview(); });
     bind('editor.previewSide', () => { if (this.activeNoteId() !== null) this.editorRef?.togglePreviewSide(); });
-    bind('settings.open', () => this.settingsService.open());
+    bind('settings.open', () => this.settingsService.toggle());
     bind('layout.toggle', () => this.layoutService.toggle());
     bind('layout.zen', () => this.layoutService.toggleZenMode());
     bind('editor.wordWrap', () => {
@@ -347,8 +348,9 @@ export class AppComponent implements OnInit, OnDestroy {
       handler: () => {
         // Escape belongs to an open drop-down first
         if (document.querySelector('[data-select-open]')) return;
-        if (this.settingsService.isOpen()) this.settingsService.close();
-        else if (this.paletteService.isOpen()) this.paletteService.close();
+        // The palette floats above the settings panel
+        if (this.paletteService.isOpen()) this.paletteService.close();
+        else if (this.settingsService.isOpen()) this.settingsService.close();
         else this.editorRef?.closeSearch();
       }
     });

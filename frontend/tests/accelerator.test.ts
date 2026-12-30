@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { acceleratorToCodeMirrorKey, formatAccelerator, isModifierKey, isReservedAccelerator, keyEventToAccelerator, physicalKeyOf } from '../src/app/core/utils/accelerator.util';
+import { acceleratorKeyLabels, acceleratorToCodeMirrorKey, formatAccelerator, isModifierKey, isReservedAccelerator, keyEventToAccelerator, physicalKeyOf } from '../src/app/core/utils/accelerator.util';
 
 const ev = (code: string, mods: Partial<{ key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean; keyCode: number }> = {}) =>
   ({ key: '', code, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...mods });
@@ -88,6 +88,20 @@ describe('isModifierKey', () => {
 
   it('rejects any other key', () => {
     ['t', 'Escape', 'F1', 'Enter'].forEach(key => expect(isModifierKey({ key })).toBe(false));
+  });
+});
+
+describe('acceleratorKeyLabels', () => {
+  it('lists the keys, one list per step of a chord', () => {
+    expect(acceleratorKeyLabels('CommandOrControl+Shift+Return')).toEqual([['Ctrl', 'Shift', 'Enter']]);
+    expect(acceleratorKeyLabels('CommandOrControl+K, V')).toEqual([['Ctrl', 'K'], ['V']]);
+    expect(acceleratorKeyLabels('CommandOrControl+,')).toEqual([['Ctrl', ',']]);
+    expect(acceleratorKeyLabels('')).toEqual([]);
+  });
+
+  it('uses the Apple symbols on macOS', () => {
+    expect(acceleratorKeyLabels('CommandOrControl+Shift+F', 'mac')).toEqual([['⇧', '⌘', 'F']]);
+    expect(acceleratorKeyLabels('CommandOrControl+K, Z', 'mac')).toEqual([['⌘', 'K'], ['Z']]);
   });
 });
 

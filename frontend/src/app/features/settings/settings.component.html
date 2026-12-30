@@ -1,0 +1,85 @@
+@if (isOpen()) {
+  <aside class="panel" [attr.aria-label]="i18n.t('settings.modal.title')">
+    <header class="header">
+      <div class="search">
+        <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <path d="M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM16.5 16.5L21 21" />
+        </svg>
+        <input
+          #search
+          type="text"
+          spellcheck="false"
+          [placeholder]="i18n.t('settings.modal.search')"
+          [attr.aria-label]="i18n.t('settings.modal.search')"
+          [value]="query()"
+          (input)="query.set(search.value)"
+        />
+        @if (searching()) {
+          <button type="button" class="icon-btn" [title]="i18n.t('settings.modal.clearSearch')" [attr.aria-label]="i18n.t('settings.modal.clearSearch')" (click)="clearSearch()">✕</button>
+        }
+      </div>
+      <button type="button" class="icon-btn close" [title]="i18n.t('settings.modal.close')" [attr.aria-label]="i18n.t('settings.modal.close')" (click)="close()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </button>
+    </header>
+
+    <nav class="areas" [attr.aria-label]="i18n.t('settings.modal.areas')">
+      @for (area of areas; track area.id) {
+        <button
+          type="button"
+          class="area"
+          [class.active]="!searching() && area.id === areaId()"
+          [attr.aria-current]="!searching() && area.id === areaId() ? 'true' : null"
+          (click)="showArea(area.id)"
+        >
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path [attr.d]="area.icon" />
+          </svg>
+          <span>{{ i18n.t(area.labelKey) }}</span>
+        </button>
+      }
+    </nav>
+
+    <div class="content" #content>
+      @if (searching() && groups().length > 0) {
+        <p class="hint" role="status">{{ countLabel() }}</p>
+      }
+      @for (group of groups(); track group.area.id) {
+        @if (!searching() && group.area.id === 'shortcuts') {
+          <p class="hint">{{ i18n.t('settings.shortcut.description') }}</p>
+        }
+        @for (section of group.sections; track section.categoryKey) {
+          <section [attr.data-category]="section.categoryKey">
+            <h2>
+              @if (searching()) {
+                <button type="button" class="area-link" (click)="showArea(group.area.id)">{{ i18n.t(group.area.labelKey) }}</button>
+              }
+              <!-- An area named after its only category is not repeated -->
+              @if (!searching() || section.category !== i18n.t(group.area.labelKey)) {
+                <span [class.sub]="searching()">{{ section.category }}</span>
+              }
+            </h2>
+            <div class="card">
+              @for (def of section.settings; track def.key) {
+                <app-setting-row [def]="def" />
+              }
+            </div>
+          </section>
+        }
+      } @empty {
+        <p class="empty">{{ i18n.t('settings.modal.empty') }}</p>
+      }
+
+      @if (!searching() && areaId() === 'general') {
+        <footer class="brand">
+          <app-daftr-logotype [width]="96" />
+          @if (version(); as version) {
+            <span>v{{ version }}</span>
+          }
+        </footer>
+      }
+    </div>
+  </aside>
+}

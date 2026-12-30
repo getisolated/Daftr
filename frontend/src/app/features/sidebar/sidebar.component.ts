@@ -267,7 +267,7 @@ export class SidebarComponent {
   }
 
   protected openSettings(): void {
-    this.settings.open();
+    this.settings.toggle();
   }
 
   protected collapseAll(): void {

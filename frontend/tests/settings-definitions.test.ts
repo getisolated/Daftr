@@ -3,7 +3,8 @@ import { APP_SHORTCUTS } from '../src/app/core/models/app-shortcuts.model';
 import { DEFAULT_SETTINGS } from '../src/app/core/models/settings.model';
 import { translate } from '../src/app/core/i18n/translate';
 import { Translator } from '../src/app/core/i18n/translate';
-import { SETTING_DEFINITIONS, definitionsForPlatform, filterSettings, groupByCategory, settingOptions, settingTitle } from '../src/app/features/settings/settings-definitions';
+import { SETTINGS_AREAS, areaOfCategory, sectionsOfArea } from '../src/app/features/settings/settings-areas';
+import { SETTING_DEFINITIONS, definitionsForPlatform, definitionsInEffect, filterSettings, groupByCategory, settingOptions, settingTitle } from '../src/app/features/settings/settings-definitions';
 
 const en: Translator = (key, params) => translate('en', key, params);
 const fr: Translator = (key, params) => translate('fr', key, params);
@@ -30,10 +31,59 @@ describe('filterSettings', () => {
   });
 });
 
+describe('filterSettings on accents and shortcuts', () => {
+  it('ignores the accents, in the query as in the texts', () => {
+    const expected = filterSettings(SETTING_DEFINITIONS, 'thème', fr).map(d => d.key);
+    expect(expected).toContain('theme');
+    expect(filterSettings(SETTING_DEFINITIONS, 'THEME', fr).map(d => d.key)).toEqual(expect.arrayContaining(expected));
+  });
+
+  it('finds the in-app shortcuts by the name of their area', () => {
+    const found = filterSettings(SETTING_DEFINITIONS, 'raccourcis', fr).filter(d => d.shortcutId);
+    expect(found).toHaveLength(APP_SHORTCUTS.length);
+  });
+});
+
+describe('definitionsInEffect', () => {
+  const keysWith = (patch: Partial<typeof DEFAULT_SETTINGS>): string[] =>
+    definitionsInEffect(SETTING_DEFINITIONS, { ...DEFAULT_SETTINGS, ...patch }).map(d => d.key);
+
+  it('shows the preferred themes only when the theme follows the system', () => {
+    expect(keysWith({ theme: 'system' })).toEqual(expect.arrayContaining(['preferredDarkTheme', 'preferredLightTheme']));
+    expect(keysWith({ theme: 'dark' })).not.toContain('preferredDarkTheme');
+    expect(keysWith({ theme: 'dark' })).not.toContain('preferredLightTheme');
+  });
+
+  it('shows the details of the formatting bar and of the MCP server only when they are on', () => {
+    expect(keysWith({ formattingBarEnabled: true, mcpEnabled: true })).toEqual(expect.arrayContaining(['formattingBarPosition', 'mcpPort']));
+    const off = keysWith({ formattingBarEnabled: false, mcpEnabled: false });
+    expect(off).toEqual(expect.arrayContaining(['formattingBarEnabled', 'mcpEnabled']));
+    expect(off.filter(key => ['formattingBarMode', 'formattingBarStyle', 'formattingBarPosition', 'mcpPort', 'mcpToken', 'mcpConnection'].includes(key))).toEqual([]);
+  });
+});
+
+describe('SETTINGS_AREAS', () => {
+  it('shows every setting once', () => {
+    const shown = SETTINGS_AREAS.flatMap(area => sectionsOfArea(area, SETTING_DEFINITIONS, en)).flatMap(s => s.settings.map(d => d.key));
+    expect(shown.sort()).toEqual(SETTING_DEFINITIONS.map(d => d.key).sort());
+  });
+
+  it('keeps the order of the categories of the area and leaves out the empty ones', () => {
+    const connections = areaOfCategory('settings.category.mcp');
+    expect(connections?.id).toBe('connections');
+    expect(sectionsOfArea(connections!, SETTING_DEFINITIONS, en).map(s => s.category)).toEqual(['Sync', 'Collections', 'AI (MCP)']);
+    expect(sectionsOfArea(connections!, filterSettings(SETTING_DEFINITIONS, 'mcp port', en), en).map(s => s.category)).toEqual(['AI (MCP)']);
+  });
+
+  it('knows no area for an unknown category', () => {
+    expect(areaOfCategory('nope')).toBeNull();
+  });
+});
+
 describe('groupByCategory', () => {
   it('groups by category in declaration order', () => {
     const sections = groupByCategory(SETTING_DEFINITIONS, en);
-    expect(sections.map(s => s.category)).toEqual(['General', 'Appearance', 'Editor', 'Formatting Bar', 'Collections', 'Global Shortcut', 'Quick Note Overlay', 'AI (MCP)', 'Sync', 'Keyboard Shortcuts']);
+    expect(sections.map(s => s.category)).toEqual(['General', 'Appearance', 'Editor', 'Formatting Bar', 'Collections', 'Global Shortcut', 'Quick Note Overlay', 'AI (MCP)', 'Sync', 'Application', 'View', 'Editor', 'Tabs']);
     expect(sections[6]?.settings.map(d => d.key)).toEqual(['overlayWidth', 'overlayHeight', 'enterToSend']);
     expect(sections[8]?.settings.map(d => d.key)).toEqual(['syncStatus', 'syncDeviceName', 'syncPaused', 'syncScreen', 'receivedCollectionsFolder', 'syncPort']);
   });

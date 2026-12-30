@@ -1,0 +1,47 @@
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 26px;
+  padding: 0 4px 0 10px;
+  background: rgba(var(--daftr-hover-rgb), 0.07);
+  border-radius: 13px;
+  color: var(--daftr-text);
+  font-size: 12px;
+}
+
+.remove {
+  width: 18px;
+  height: 18px;
+  background: none;
+  border: none;
+  border-radius: 50%;
+  color: var(--daftr-text-dimmed);
+  font-size: 9px;
+  cursor: pointer;
+
+  &:hover { background: rgba(var(--daftr-hover-rgb), 0.12); color: var(--daftr-danger); }
+}
+
+.add {
+  width: 110px;
+  height: 26px;
+  padding: 0 10px;
+  background: none;
+  border: 1px dashed var(--daftr-border);
+  border-radius: 13px;
+  color: var(--daftr-text);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+  user-select: text;
+
+  &::placeholder { color: var(--daftr-text-dimmed); }
+  &:focus { border-style: solid; border-color: var(--daftr-accent); }
+}

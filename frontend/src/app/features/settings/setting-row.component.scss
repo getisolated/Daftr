@@ -1,0 +1,149 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+:host(.inline) {
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 6px 16px;
+
+  .label { flex: 1 1 180px; }
+  .control { flex: none; }
+}
+
+.label { min-width: 0; }
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 20px;
+  color: var(--daftr-text-strong);
+  font-weight: 500;
+}
+
+.reset {
+  display: inline-flex;
+  padding: 3px;
+  background: none;
+  border: none;
+  border-radius: 5px;
+  color: var(--daftr-accent-text);
+  cursor: pointer;
+
+  &:hover { background: rgba(var(--daftr-hover-rgb), 0.1); }
+}
+
+.description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  width: 100%;
+  margin-top: 2px;
+  background: none;
+  border: none;
+  color: var(--daftr-text-soft);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+
+  &.expanded { display: block; }
+}
+
+.field {
+  height: 30px;
+  padding: 0 8px;
+  background: var(--daftr-bg-input);
+  border: 1px solid var(--daftr-border-soft);
+  border-radius: 7px;
+  color: var(--daftr-text);
+  font: inherit;
+  outline: none;
+  user-select: text;
+
+  &:focus { border-color: var(--daftr-accent); }
+}
+
+.number { width: 78px; }
+
+.slider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.range {
+  flex: 1;
+  min-width: 0;
+  height: 18px;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+
+  &::-webkit-slider-runnable-track {
+    height: 4px;
+    background: var(--daftr-border);
+    border-radius: 2px;
+  }
+
+  &::-webkit-slider-thumb {
+    width: 16px;
+    height: 16px;
+    margin-top: -6px;
+    appearance: none;
+    background: var(--daftr-accent);
+    border: none;
+    border-radius: 50%;
+  }
+}
+
+// No projected label here: its gap would shift the switch from the edge
+app-toggle { gap: 0; }
+
+.unit { color: var(--daftr-text-dimmed); font-size: 12px; }
+
+.shortcut {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  padding: 3px 5px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--daftr-accent-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+
+  &:hover { background: rgba(var(--daftr-hover-rgb), 0.06); }
+  &.recording { padding: 3px 10px; border-color: var(--daftr-accent); }
+}
+
+.step { display: inline-flex; gap: 4px; }
+
+kbd {
+  min-width: 24px;
+  padding: 3px 6px;
+  background: var(--daftr-bg-chip);
+  border: 1px solid var(--daftr-border);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  color: var(--daftr-text-strong);
+  font: inherit;
+  font-size: 11px;
+  text-align: center;
+}
+
+.error {
+  flex-basis: 100%;
+  color: var(--daftr-danger);
+  font-size: 12px;
+}

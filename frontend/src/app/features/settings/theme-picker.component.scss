@@ -1,0 +1,82 @@
+:host {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 12px;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+
+  &:hover .preview { border-color: var(--daftr-border-hover); }
+
+  &.selected {
+    .preview { border-color: var(--daftr-accent); box-shadow: 0 0 0 1px var(--daftr-accent); }
+    .name { color: var(--daftr-text-strong); font-weight: 600; }
+  }
+
+  &:has(.native:focus-visible) .preview {
+    outline: 2px solid var(--daftr-accent);
+    outline-offset: 3px;
+  }
+}
+
+.native {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.preview {
+  display: flex;
+  height: 68px;
+  border: 1px solid var(--daftr-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+// Everything below reads the tokens of the previewed theme
+.page {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  background: var(--daftr-bg);
+}
+
+.side {
+  flex: none;
+  width: 24%;
+  background: var(--daftr-bg-panel);
+  border-right: 1px solid var(--daftr-border-subtle);
+}
+
+.text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 9px;
+}
+
+.line {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--daftr-text-dimmed);
+  opacity: 0.6;
+
+  &.heading { width: 55%; height: 6px; background: var(--daftr-syntax-heading); opacity: 1; }
+  &.short { width: 75%; }
+  &.accent { width: 40%; background: var(--daftr-accent); opacity: 1; }
+}
+
+.name {
+  color: var(--daftr-text-soft);
+  font-size: 12px;
+  text-align: center;
+  line-height: 1.3;
+}

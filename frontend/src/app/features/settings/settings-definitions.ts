@@ -2,14 +2,16 @@ import { LANGUAGES } from '../../core/i18n/language.model';
 import { TranslationParams, Translator } from '../../core/i18n/translate';
 import { TranslationKey } from '../../core/i18n/translations';
 import { APP_SHORTCUTS } from '../../core/models/app-shortcuts.model';
+import { AppSettings } from '../../core/models/settings.model';
 import { THEMES, ThemeKind } from '../../core/models/theme.model';
+import { formatAccelerator } from '../../core/utils/accelerator.util';
 import type { Platform } from '../../core/services/platform.service';
 
 export type SettingControl =
-  | 'checkbox' | 'number' | 'select' | 'shortcut' | 'list' | 'mcpToken' | 'mcpConnection'
+  | 'checkbox' | 'number' | 'slider' | 'segmented' | 'theme' | 'shortcut' | 'list' | 'mcpToken' | 'mcpConnection'
   | 'syncStatus' | 'syncDeviceName' | 'syncScreen' | 'receivedFolder';
 
-/** Option of a select setting: a translated `labelKey`, or a literal `label` that is never translated (a language named in itself). */
+/** Option of a choice setting ('segmented', 'theme'): a translated `labelKey`, or a literal `label` that is never translated (a language named in itself). */
 export interface SettingOption {
   value: string;
   labelKey?: TranslationKey;
@@ -32,6 +34,8 @@ export interface SettingDefinition {
   options?: SettingOption[];
   /** Platforms where the setting applies; absent = every platform. */
   platforms?: Platform[];
+  /** The setting only has an effect while another one holds this value: it is hidden the rest of the time. */
+  dependsOn?: { key: keyof AppSettings; value: unknown };
   /** Shown but never reset from here: the value belongs to the main process, or the entry has no value of its own. */
   fixed?: boolean;
   /** Informational entry: its key is not an AppSettings key. */
@@ -46,6 +50,12 @@ export interface SettingsSection {
   settings: SettingDefinition[];
 }
 
+/** Translator that also fills `{shortcut}` with the platform's send shortcut (descriptions such as enterToSend). */
+export function withSendShortcut(t: Translator, platform: Platform): Translator {
+  const shortcut = formatAccelerator('CommandOrControl+Return', platform);
+  return (key, params) => t(key, { shortcut, ...params });
+}
+
 export function settingTitle(def: SettingDefinition, t: Translator): string {
   return t(def.titleKey, def.titleParams);
 }
@@ -54,7 +64,7 @@ export function settingDescription(def: SettingDefinition, t: Translator): strin
   return t(def.descriptionKey);
 }
 
-/** Options of a select setting, translated. */
+/** Options of a choice setting, translated. */
 export function settingOptions(def: SettingDefinition, t: Translator): { value: string; label: string }[] {
   return (def.options ?? []).map(option => ({ value: option.value, label: option.labelKey ? t(option.labelKey) : option.label ?? option.value }));
 }
@@ -63,24 +73,38 @@ function themeOptionsOfKind(kind: ThemeKind): SettingOption[] {
   return THEMES.filter(theme => theme.kind === kind).map(theme => ({ value: theme.id, labelKey: theme.labelKey }));
 }
 
-/** Single source of truth for the settings editor: adding a setting = adding an entry here. */
+/** Category of a rebindable shortcut, from the prefix of its id. */
+function shortcutCategory(id: string): TranslationKey {
+  if (id.startsWith('editor.')) {
+    return 'settings.category.shortcutsEditor';
+  }
+
+  if (id.startsWith('tab.')) {
+    return 'settings.category.shortcutsTabs';
+  }
+
+  const isView = ['layout.', 'theme.', 'formattingBar.', 'sidebar.'].some(prefix => id.startsWith(prefix));
+  return isView ? 'settings.category.shortcutsView' : 'settings.category.shortcutsApp';
+}
+
 const APP_SHORTCUT_DEFINITIONS: SettingDefinition[] = APP_SHORTCUTS.map(shortcut => ({
   key: `shortcut:${shortcut.id}`,
   shortcutId: shortcut.id,
-  categoryKey: 'settings.category.shortcuts' as const,
+  categoryKey: shortcutCategory(shortcut.id),
   titleKey: shortcut.labelKey,
   titleParams: shortcut.labelParams,
   descriptionKey: 'settings.shortcut.description' as const,
   control: 'shortcut' as const,
 }));
 
+/** Single source of truth for the settings panel: adding a setting = adding an entry here (its category belongs to an area, see settings-areas.ts). */
 export const SETTING_DEFINITIONS: SettingDefinition[] = [
   {
     key: 'language',
     categoryKey: 'settings.category.general',
     titleKey: 'settings.language.title',
     descriptionKey: 'settings.language.description',
-    control: 'select',
+    control: 'segmented',
     options: LANGUAGES.map(language => ({ value: language.id, label: language.label })),
   },
   {
@@ -110,7 +134,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
     categoryKey: 'settings.category.appearance',
     titleKey: 'settings.theme.title',
     descriptionKey: 'settings.theme.description',
-    control: 'select',
+    control: 'theme',
     options: [
       ...THEMES.map(theme => ({ value: theme.id, labelKey: theme.labelKey })),
       { value: 'system', labelKey: 'settings.theme.system' },
@@ -121,7 +145,8 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
     categoryKey: 'settings.category.appearance',
     titleKey: 'settings.preferredDarkTheme.title',
     descriptionKey: 'settings.preferredDarkTheme.description',
-    control: 'select',
+    control: 'theme',
+    dependsOn: { key: 'theme', value: 'system' },
     options: themeOptionsOfKind('dark'),
   },
   {
@@ -129,7 +154,8 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
     categoryKey: 'settings.category.appearance',
     titleKey: 'settings.preferredLightTheme.title',
     descriptionKey: 'settings.preferredLightTheme.description',
-    control: 'select',
+    control: 'theme',
+    dependsOn: { key: 'theme', value: 'system' },
     options: themeOptionsOfKind('light'),
   },
   {
@@ -165,7 +191,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
     categoryKey: 'settings.category.editor',
     titleKey: 'settings.lineBreaks.title',
     descriptionKey: 'settings.lineBreaks.description',
-    control: 'select',
+    control: 'segmented',
     options: [
       { value: 'markdown', labelKey: 'settings.option.lineBreaksMarkdown' },
       { value: 'text', labelKey: 'settings.option.lineBreaksText' },
@@ -218,7 +244,8 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
     categoryKey: 'settings.category.formattingBar',
     titleKey: 'settings.formattingBarMode.title',
     descriptionKey: 'settings.formattingBarMode.description',
-    control: 'select',
+    control: 'segmented',
+    dependsOn: { key: 'formattingBarEnabled', value: true },
     options: [
       { value: 'full', labelKey: 'settings.option.full' },
       { value: 'compact', labelKey: 'settings.option.compact' },
@@ -229,7 +256,8 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
     categoryKey: 'settings.category.formattingBar',
     titleKey: 'settings.formattingBarStyle.title',
     descriptionKey: 'settings.formattingBarStyle.description',
-    control: 'select',
+    control: 'segmented',
+    dependsOn: { key: 'formattingBarEnabled', value: true },
     options: [
       { value: 'pinned', labelKey: 'settings.option.pinned' },
       { value: 'floating', labelKey: 'settings.option.floating' },
@@ -240,7 +268,8 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
     categoryKey: 'settings.category.formattingBar',
     titleKey: 'settings.formattingBarPosition.title',
     descriptionKey: 'settings.formattingBarPosition.description',
-    control: 'select',
+    control: 'segmented',
+    dependsOn: { key: 'formattingBarEnabled', value: true },
     options: [
       { value: 'top', labelKey: 'settings.option.top' },
       { value: 'bottom', labelKey: 'settings.option.bottom' },
@@ -267,7 +296,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
     categoryKey: 'settings.category.globalShortcut',
     titleKey: 'settings.shortcutMode.title',
     descriptionKey: 'settings.shortcutMode.description',
-    control: 'select',
+    control: 'segmented',
     options: [
       { value: 'overlay', labelKey: 'settings.option.overlay' },
       { value: 'app', labelKey: 'settings.option.app' },
@@ -278,7 +307,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
     categoryKey: 'settings.category.overlay',
     titleKey: 'settings.overlayWidth.title',
     descriptionKey: 'settings.overlayWidth.description',
-    control: 'number',
+    control: 'slider',
     min: 200,
     max: 800,
     step: 10,
@@ -288,7 +317,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
     categoryKey: 'settings.category.overlay',
     titleKey: 'settings.overlayHeight.title',
     descriptionKey: 'settings.overlayHeight.description',
-    control: 'number',
+    control: 'slider',
     min: 200,
     max: 1200,
     step: 10,
@@ -313,6 +342,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
     titleKey: 'settings.mcpPort.title',
     descriptionKey: 'settings.mcpPort.description',
     control: 'number',
+    dependsOn: { key: 'mcpEnabled', value: true },
     min: 1024,
     max: 65535,
     step: 1,
@@ -323,6 +353,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
     titleKey: 'settings.mcpToken.title',
     descriptionKey: 'settings.mcpToken.description',
     control: 'mcpToken',
+    dependsOn: { key: 'mcpEnabled', value: true },
     fixed: true,
   },
   {
@@ -331,6 +362,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
     titleKey: 'settings.mcpConnection.title',
     descriptionKey: 'settings.mcpConnection.description',
     control: 'mcpConnection',
+    dependsOn: { key: 'mcpEnabled', value: true },
     fixed: true,
     panel: true,
   },
@@ -391,14 +423,29 @@ export function definitionsForPlatform(definitions: SettingDefinition[], platfor
   return definitions.filter(def => !def.platforms || def.platforms.includes(platform));
 }
 
-/** Case-insensitive match on the translated category, title, description or key; every word of the query must match. */
+/** Definitions worth showing with these settings: those depending on another setting need its value. */
+export function definitionsInEffect(definitions: SettingDefinition[], settings: AppSettings): SettingDefinition[] {
+  return definitions.filter(def => !def.dependsOn || settings[def.dependsOn.key] === def.dependsOn.value);
+}
+
+/** Lower case without accents: "theme" finds « Thème ». */
+function normalize(text: string): string {
+  return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+}
+
+/** Match on the translated category, title, description or key, ignoring case and accents; every word of the query must match. */
 export function filterSettings(definitions: SettingDefinition[], query: string, t: Translator): SettingDefinition[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return definitions;
+  const words = normalize(query).split(/\s+/).filter(Boolean);
+
+  if (words.length === 0) {
+    return definitions;
+  }
+
   return definitions.filter(def => {
-    // Shortcut entries have synthetic keys (`shortcut:search.global`) that would only add false matches
-    const key = def.shortcutId ? '' : def.key;
-    const haystack = `${t(def.categoryKey)} ${settingTitle(def, t)} ${settingDescription(def, t)} ${key}`.toLowerCase();
+    // Shortcut entries have synthetic keys (`shortcut:search.global`) that would only add false matches: their
+    // group is searched with the name of the whole area instead
+    const extra = def.shortcutId ? t('settings.area.shortcuts') : def.key;
+    const haystack = normalize(`${t(def.categoryKey)} ${settingTitle(def, t)} ${settingDescription(def, t)} ${extra}`);
     return words.every(word => haystack.includes(word));
   });
 }
