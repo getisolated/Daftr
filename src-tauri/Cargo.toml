@@ -34,13 +34,17 @@ presentation = { path = "crates/presentation" }
 cloud-protocol = { path = "crates/cloud-protocol" }
 cloud-test-server = { path = "crates/cloud-test-server" }
 cloud-conformance = { path = "crates/cloud-conformance" }
+adapter-cloud = { path = "crates/adapter-cloud" }
 
 anyhow = "1"
 argon2 = "0.6"
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 # Déjà tiré par tauri (même version)
 base64 = "0.22"
+# Déjà tirés par snow et spake2 (mêmes versions)
+chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
 getrandom = "0.3"
+hkdf = "0.12"
 hmac = "0.12"
 # Déjà tiré par mdns-sd (même version) : énumération des interfaces annoncées
 if-addrs = "0.15"
@@ -56,6 +60,7 @@ reqwest = { version = "0.13", default-features = false, features = ["multipart",
 rmcp = { version = "3.7", features = ["transport-streamable-http-server"] }
 # Déjà tirés par reqwest
 rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
+rustls-platform-verifier = "0.7"
 rusqlite = { version = "0.40", features = ["bundled"] }
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
@@ -81,6 +86,7 @@ trash = "5"
 ts-rs = "12"
 # Déjà tiré par tauri et reqwest
 url = "2"
+zeroize = "1"
 window-vibrancy = "0.8"
 yrs = "0.28"
 zip = { version = "9", default-features = false, features = ["deflate"] }

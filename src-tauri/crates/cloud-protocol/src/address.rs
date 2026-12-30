@@ -57,6 +57,11 @@ impl ServerAddress {
         format!("{}/v1{path}", self.base)
     }
 
+    /// L'adresse est en `https`.
+    pub fn is_secure(&self) -> bool {
+        self.base.starts_with("https:")
+    }
+
     /// Le serveur est sur cette machine : ni HTTPS exigé, ni proxy.
     pub fn is_loopback(&self) -> bool {
         self.loopback
