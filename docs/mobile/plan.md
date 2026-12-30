@@ -170,6 +170,8 @@ Xiaomi M2101K9G, Android 12, WebView 159, version de débogage.
 
 ### Publication : deux pipelines, deux versions
 
+**En attente** (2026-12-30) : aucune publication mobile, bêta comprise, avant l'accord du propriétaire du dépôt sur l'app mobile. Le lot 6 passe avant le lot 7.
+
 - `release.yml` publie le PC (tags `vX.Y.Z`), `release-android.yml` publie le mobile (tags `android-vX.Y.Z`, `versionCode` toujours croissant). Un échec Android ne bloque jamais une version PC.
 - La CI des pull requests reste commune, avec un job de compilation Android.
 - Une release Android est toujours publiée avec `--latest=false` : l'updater PC lit `releases/latest/download/latest.json`.
