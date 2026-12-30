@@ -346,11 +346,12 @@ L'appareil qui passe un élément en cloud prévient les autres par la session L
 
 - Collections **cloud uniquement**, en lecture et en écriture. Les collections locales et LAN restent réservées au PC.
 - Aucun emplacement ni confirmation demandés. Les collections du profil arrivent dès la liaison, celles d'un lien dès son ouverture.
-- « Retirer de ce téléphone » libère la place sans toucher au cloud ni aux autres appareils.
+- « Retirer de ce téléphone » libère la place sans toucher au cloud ni aux autres appareils. Les modifications pas encore envoyées partent d'abord. Hors ligne, Daftr avertit avec le nombre de fichiers concernés avant de continuer.
 - Une suppression reçue est définitive, faute de corbeille.
 - **Réglage « Stockage des collections »** : stockage interne par défaut, ou carte SD si elle est détectée, dans le dossier privé de Daftr.
   - Carte retirée : « Stockage indisponible », synchronisation en pause, pas de bascule automatique vers le stockage interne.
   - Un fichier témoin identifie chaque collection sur la carte. S'il manque (carte vide ou différente), Daftr retélécharge tout.
+  - Les modifications pas encore envoyées sont gardées dans le stockage interne jusqu'à leur envoi : une carte perdue ou remplacée ne les fait pas perdre.
   - Changement de réglage : copie, vérification, puis effacement de l'ancienne copie. Interrompu, l'ancien emplacement reste utilisé.
   - Le réglage indique que les fichiers y sont en clair.
 - Les notes et les clés restent sur le stockage interne.
@@ -442,6 +443,7 @@ Une seule branche et une seule PR pour la fonctionnalité, avec des commits par 
 | 22 | Les autres appareils suivent seuls le passage du LAN au cloud | éviter doublons et manipulations | migration manuelle | Retenue |
 | 23 | Lien copié toujours en `https://`, page de partage obligatoire dans le contrat ; `daftr://` conservé | cliquable partout, utilisable sans Daftr installé | copier un lien `daftr://`, page facultative | Retenue |
 | 24 | Confirmer avant de donner la configuration cloud à un appareil LAN | il peut appartenir à quelqu'un d'autre | transmission automatique | Retenue |
+| 25 | Sur mobile, modifications de collections non envoyées : envoyées avant un retrait, gardées en stockage interne avec la carte SD | ne perdre aucune modification | — | Retenue |
 
 Toutes datent du 2026-12-30.
 
