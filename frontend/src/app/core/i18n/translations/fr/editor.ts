@@ -144,6 +144,9 @@ export const FR_EDITOR: Record<keyof typeof EN_EDITOR, string> = {
   // Éléments dessinés dans l’éditeur
   'editor.link.broken': 'Cible du lien introuvable',
   'editor.link.hint': '{key} + clic pour ouvrir le lien',
+  'editor.link.open': 'Ouvrir le lien',
+  'editor.formatBar.table': 'Tableau',
+  'editor.formatBar.nextCell': 'Cellule suivante',
   'editor.draft.confirm': 'Confirmer',
   'editor.draft.discard': 'Rejeter',
   'editor.quickNote.edit': 'Modifier',

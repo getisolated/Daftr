@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal,
 } from '@angular/core';
+import { TableAction, applyTableAction, moveToCell } from '../../shared/codemirror/table-extension';
 import { redo, undo } from '@codemirror/commands';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -44,6 +45,22 @@ const GROUP_ICONS: Record<CondensedGroupId, string> = {
   lists: `<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01" ${STROKE} stroke-width="2.4"/>`,
 };
 
+interface TableTool {
+  action: TableAction;
+  labelKey: TranslationKey;
+  icon: string;
+}
+
+const TABLE_TOOLS: TableTool[] = [
+  { action: 'addRow', labelKey: 'editor.menu.table.insertRowBelow', icon: 'M4 4h16v7H4zM12 14.5v6M9 17.5h6' },
+  { action: 'addColumn', labelKey: 'editor.menu.table.insertColumnRight', icon: 'M4 4h7v16H4zM17.5 9v6M14.5 12h6' },
+  { action: 'deleteRow', labelKey: 'editor.menu.table.deleteRow', icon: 'M4 4h16v7H4zM9 17.5h6' },
+  { action: 'deleteColumn', labelKey: 'editor.menu.table.deleteColumn', icon: 'M4 4h7v16H4zM14.5 12h6' },
+  { action: 'alignLeft', labelKey: 'editor.menu.table.alignLeft', icon: 'M4 6h16M4 12h9M4 18h13' },
+  { action: 'alignCenter', labelKey: 'editor.menu.table.alignCenter', icon: 'M4 6h16M7.5 12h9M5.5 18h13' },
+  { action: 'alignRight', labelKey: 'editor.menu.table.alignRight', icon: 'M4 6h16M11 12h9M7 18h13' },
+];
+
 function isFormat(item: FormattingBarItem): item is FormatId {
   return item !== 'heading';
 }
@@ -82,6 +99,16 @@ function contentLength(bar: HTMLElement, style: CSSStyleDeclaration, vertical: b
     '(mousedown)': '$event.preventDefault()',
   },
   template: `
+    @if (bar.link() !== null) {
+      @if (compact()) {
+        <button type="button" class="link-open" tabindex="-1" (click)="bar.openLink()">{{ i18n.t('editor.link.open') }}</button>
+      } @else {
+        <button type="button" class="tool" [title]="i18n.t('editor.link.open')" [attr.aria-label]="i18n.t('editor.link.open')" tabindex="-1" (click)="bar.openLink()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>
+        </button>
+      }
+      <span class="separator" aria-hidden="true"></span>
+    }
     @if (compact()) {
       <div class="group" role="group">
         <button type="button" class="tool" [attr.aria-label]="i18n.t('editor.formatBar.undo')" [disabled]="!bar.canEdit()" tabindex="-1" (click)="undo()">
@@ -90,6 +117,20 @@ function contentLength(bar: HTMLElement, style: CSSStyleDeclaration, vertical: b
         <button type="button" class="tool" [attr.aria-label]="i18n.t('editor.formatBar.redo')" [disabled]="!bar.canEdit()" tabindex="-1" (click)="redo()">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg>
         </button>
+      </div>
+      <span class="separator" aria-hidden="true"></span>
+    }
+    @if (bar.table(); as table) {
+      <div class="group" role="group" [attr.aria-label]="i18n.t('editor.formatBar.table')">
+        <button type="button" class="tool" [attr.aria-label]="i18n.t('editor.formatBar.nextCell')" [disabled]="!bar.canEdit()" tabindex="-1" (click)="nextCell()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path [attr.d]="'M4 12h12M11 7l5 5-5 5M20 5v14'"/></svg>
+        </button>
+        @for (tool of tableTools; track tool.action) {
+          <button type="button" class="tool" [attr.aria-label]="i18n.t(tool.labelKey)" tabindex="-1" (click)="applyTable(tool.action)"
+            [disabled]="!bar.canEdit() || (tool.action === 'deleteRow' && table.row === 0) || (tool.action === 'deleteColumn' && table.columnCount <= 1)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path [attr.d]="tool.icon"/></svg>
+          </button>
+        }
       </div>
       <span class="separator" aria-hidden="true"></span>
     }
@@ -176,6 +217,9 @@ export class FormattingBarComponent {
   protected readonly condensed = computed(() => !this.compact() && shouldCondense(this.fullLength(), this.available()));
 
   protected readonly actions = FORMAT_ACTIONS;
+  protected readonly tableTools = TABLE_TOOLS;
+  /** The caret entered or left a link or a table: its actions are at the start of the bar. */
+  private readonly context = computed(() => `${this.bar.link() !== null}${this.bar.table() !== null}`);
   /** On a phone the bar scrolls: the lists, the most used, come first. */
   protected readonly groups = computed(() =>
     this.compact() ? [...FORMATTING_BAR_GROUPS].sort((a, b) => Number(b.id === 'lists') - Number(a.id === 'lists')) : FORMATTING_BAR_GROUPS);
@@ -200,6 +244,13 @@ export class FormattingBarComponent {
 
   constructor() {
     afterNextRender(() => this.observeRoom());
+
+    effect(() => {
+      this.context();
+      if (this.compact()) {
+        this.host.nativeElement.scrollTo({ left: 0 });
+      }
+    });
 
     // Another size, side or language changes the length of the full bar: shown full again to be measured
     effect(() => {
@@ -277,6 +328,14 @@ export class FormattingBarComponent {
     if (action) {
       this.apply(action);
     }
+  }
+
+  protected nextCell(): void {
+    this.bar.run(view => moveToCell(view, 1));
+  }
+
+  protected applyTable(action: TableAction): void {
+    this.bar.run(view => applyTableAction(view, action));
   }
 
   protected undo(): void {

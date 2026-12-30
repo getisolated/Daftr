@@ -429,6 +429,7 @@ export class EditorComponent implements OnDestroy, OnChanges {
 
     // Full preview: the formatting bar has nothing to act on
     effect(() => this.formattingBar.setPreviewOnly(this.viewMode() === 'preview'));
+    this.formattingBar.onFollowLink(target => this.followLink(target));
     // The quick notes document follows new notes sent from the overlay while it is open
     effect(() => {
       const document = this.notes.quickNotesDocument();
@@ -1061,7 +1062,12 @@ export class EditorComponent implements OnDestroy, OnChanges {
 
   private contextMenuHandler(): Extension {
     return EditorView.domEventHandlers({
-      contextmenu: (event) => {
+      contextmenu: (event, view) => {
+        // A long press selects the text, with the system's own copy and paste. A rendered table replays the event
+        // (untrusted) for its menu, and the quick notes have no text to select until one is edited.
+        const readsQuickNotes = this.activeNote()?.id === QUICK_NOTES_TAB_ID && editingQuickNote(view.state) === null;
+        if (this.touch && event.isTrusted && !readsQuickNotes) return false;
+
         event.preventDefault();
         const t = this.i18n.t;
         const items: ContextMenuEntry[] = [

@@ -13,6 +13,7 @@ import { ThemeService } from '../../core/services/theme.service';
 import { FileDocsService } from '../../core/services/file-docs.service';
 import { CollectionsService } from '../../core/services/collections.service';
 import { NoteGraph } from '../../core/utils/note-links.util';
+import { Point, pinchView } from '../../core/utils/pinch.util';
 import { GRAPH_GROUP_COLORS } from '../../core/utils/graph-groups.util';
 import { I18nService } from '../../core/i18n/i18n.service';
 
@@ -54,6 +55,10 @@ interface Palette {
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 4;
 const DRAG_THRESHOLD = 3;
+/** A finger is less steady, and wider, than a mouse pointer. */
+const TOUCH_DRAG_THRESHOLD = 8;
+const HIT_SLACK = 4;
+const TOUCH_HIT_SLACK = 18;
 const LABEL_MAX_LENGTH = 28;
 const LABEL_FONT_SIZE = 11;
 const LINK_CURVATURE = 0.12;
@@ -180,6 +185,8 @@ export class GraphViewComponent implements OnDestroy {
   private moved = false;
   private pointerStart = { x: 0, y: 0 };
   private pointerLast = { x: 0, y: 0 };
+  /** Fingers (or mouse button) down on the canvas, at their last position. */
+  private readonly pointers = new Map<number, Point>();
 
   constructor() {
     afterNextRender(() => {
@@ -421,21 +428,27 @@ export class GraphViewComponent implements OnDestroy {
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   }
 
-  private nodeAt(screenX: number, screenY: number): SimNode | null {
+  /** Node under the point, or else the nearest one within `slackPx` of it. */
+  private nodeAt(screenX: number, screenY: number, slackPx = HIT_SLACK): SimNode | null {
     const { x, y } = this.toWorld(screenX, screenY);
-    const slack = 4 / this.view.k;
+    let nearest: SimNode | null = null;
+    let gap = slackPx / this.view.k;
 
     // Last drawn is on top
     for (let i = this.nodes.length - 1; i >= 0; i--) {
       const n = this.nodes[i];
-      const reach = n.radius + slack;
+      const distance = Math.hypot((n.x ?? 0) - x, (n.y ?? 0) - y) - n.radius;
 
-      if (((n.x ?? 0) - x) ** 2 + ((n.y ?? 0) - y) ** 2 <= reach * reach) {
+      if (distance <= 0) {
         return n;
+      }
+      if (distance <= gap) {
+        nearest = n;
+        gap = distance;
       }
     }
 
-    return null;
+    return nearest;
   }
 
   // ── Interaction ────────────────────────────────────────────────────────────
@@ -456,9 +469,19 @@ export class GraphViewComponent implements OnDestroy {
 
   protected onPointerDown(event: PointerEvent): void {
     const { x, y } = this.pointerPosition(event);
-    const node = this.nodeAt(x, y);
 
     this.canvasRef().nativeElement.setPointerCapture(event.pointerId);
+    this.pointers.set(event.pointerId, { x, y });
+
+    // A second finger: the view is pinched, the note under the first one is let go
+    if (this.pointers.size > 1) {
+      this.releaseDragged();
+      this.panning = false;
+      return;
+    }
+
+    const node = this.nodeAt(x, y, event.pointerType === 'touch' ? TOUCH_HIT_SLACK : HIT_SLACK);
+
     this.pointerStart = { x, y };
     this.pointerLast = { x, y };
     this.moved = false;
@@ -475,8 +498,19 @@ export class GraphViewComponent implements OnDestroy {
   protected onPointerMove(event: PointerEvent): void {
     const { x, y } = this.pointerPosition(event);
 
+    if (this.pointers.size > 1) {
+      this.pinch(event.pointerId, { x, y });
+      return;
+    }
+
+    if (this.pointers.has(event.pointerId)) {
+      this.pointers.set(event.pointerId, { x, y });
+    }
+
     if (this.dragged) {
-      this.moved = this.moved || Math.hypot(x - this.pointerStart.x, y - this.pointerStart.y) > DRAG_THRESHOLD;
+      const threshold = event.pointerType === 'touch' ? TOUCH_DRAG_THRESHOLD : DRAG_THRESHOLD;
+
+      this.moved = this.moved || Math.hypot(x - this.pointerStart.x, y - this.pointerStart.y) > threshold;
 
       if (this.moved) {
         const world = this.toWorld(x, y);
@@ -503,6 +537,27 @@ export class GraphViewComponent implements OnDestroy {
     this.pointerLast = { x, y };
   }
 
+  /** Two fingers zoom and pan at once; any other one is ignored. */
+  private pinch(pointerId: number, position: Point): void {
+    const [first, second] = [...this.pointers.keys()];
+    const fingers = (): [Point, Point] => [this.pointers.get(first)!, this.pointers.get(second)!];
+    const before = fingers();
+
+    this.pointers.set(pointerId, position);
+    this.view = pinchView(this.view, before, fingers(), MIN_ZOOM, MAX_ZOOM);
+    this.fitted = true;
+    this.scheduleDraw();
+  }
+
+  private releaseDragged(): void {
+    if (this.dragged) {
+      this.simulation.alphaTarget(0);
+      this.dragged.fx = null;
+      this.dragged.fy = null;
+      this.dragged = null;
+    }
+  }
+
   protected onPointerUp(event: PointerEvent): void {
     const node = this.dragged;
     const canvas = this.canvasRef().nativeElement;
@@ -511,18 +566,22 @@ export class GraphViewComponent implements OnDestroy {
       canvas.releasePointerCapture(event.pointerId);
     }
 
-    this.dragged = null;
-    this.panning = false;
+    this.pointers.delete(event.pointerId);
 
-    if (!node) {
+    // The finger left after a pinch goes on moving the view
+    const [remaining] = this.pointers.values();
+
+    if (remaining) {
+      this.panning = this.pointers.size === 1;
+      this.pointerLast = remaining;
       return;
     }
 
-    this.simulation.alphaTarget(0);
-    node.fx = null;
-    node.fy = null;
+    this.releaseDragged();
+    this.panning = false;
 
-    if (!this.moved && !node.missing) {
+    // A gesture taken over by the system is no tap
+    if (node && !this.moved && !node.missing && event.type !== 'pointercancel') {
       this.open(node.id, node.title);
     }
   }

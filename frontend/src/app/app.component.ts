@@ -17,6 +17,8 @@ import { DrawerSwipeDirective } from './features/mobile/drawer-swipe.directive';
 import { CompactLayoutService } from './core/services/compact-layout.service';
 import { CapabilitiesService } from './core/services/capabilities.service';
 import { BackButtonService } from './core/services/back-button.service';
+import { PendingSavesService } from './core/services/pending-saves.service';
+import { ViewportService } from './core/services/viewport.service';
 import { NotesService } from './core/services/notes.service';
 import { TabsService } from './core/services/tabs.service';
 import { PaletteService } from './core/services/palette.service';
@@ -211,6 +213,14 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly can = inject(CapabilitiesService).can;
   private readonly backButton = inject(BackButtonService);
 
+  private readonly pendingSaves = inject(PendingSavesService);
+  /** In the background the system may stop the app at any time: what was just typed is written right away. */
+  private readonly onVisibilityChange = (): void => {
+    if (document.visibilityState === 'hidden') {
+      void this.pendingSaves.flushAll();
+    }
+  };
+
   readonly activeNoteId = this.tabsService.activeNoteId;
   readonly wideMode = this.layoutService.wideMode;
   readonly sidebarVisible = this.sidebarState.visible;
@@ -246,6 +256,10 @@ export class AppComponent implements OnInit, OnDestroy {
   private unsubscribeNotesChanged: () => void = () => undefined;
 
   constructor() {
+    if (inject(ViewportService).mobile) {
+      document.addEventListener('visibilitychange', this.onVisibilityChange);
+    }
+
     // Zen mode keeps the window above the other applications when the setting asks for it (`zenAlwaysOnTop`)
     effect(() => {
       const onTop = this.zenMode() && this.settingsService.settings().zenAlwaysOnTop;
@@ -342,6 +356,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.unregisterFns.forEach(fn => fn());
     this.unsubscribeNotesChanged();
   }

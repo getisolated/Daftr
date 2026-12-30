@@ -142,6 +142,9 @@ export const EN_EDITOR = {
   // Widgets drawn in the editor
   'editor.link.broken': 'Link target not found',
   'editor.link.hint': '{key} + Click to open the link',
+  'editor.link.open': 'Open link',
+  'editor.formatBar.table': 'Table',
+  'editor.formatBar.nextCell': 'Next cell',
   'editor.draft.confirm': 'Confirm',
   'editor.draft.discard': 'Discard',
   'editor.quickNote.edit': 'Edit',
