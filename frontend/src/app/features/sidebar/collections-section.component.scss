@@ -55,7 +55,7 @@
 
 .rows {
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden auto;
   scrollbar-width: thin;
   scrollbar-color: var(--daftr-scrollbar) transparent;
 }
