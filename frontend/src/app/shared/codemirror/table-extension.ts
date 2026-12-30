@@ -2,10 +2,11 @@ import { EditorState, Range, StateField } from '@codemirror/state';
 import { Decoration, DecorationSet, EditorView, WidgetType, keymap } from '@codemirror/view';
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import {
-  ParsedTable, TableAlign, TableModel, alignColumn, cellAt, insertColumn, insertRow, parseTable, removeColumn,
-  removeRow, serializeTable, tsvToMarkdownTable,
+  ParsedTable, TableAlign, TableModel, alignColumn, cellAt, insertColumn, insertRow, moveColumn, moveRow,
+  parseTable, removeColumn, removeRow, serializeTable, tsvToMarkdownTable,
 } from './markdown-table';
 import { isInCodeBlock } from './slash-commands';
+import { translatorOf } from './translator';
 import { EXTERNAL_URL, ExternalLinkWidget } from './markdown-widgets';
 
 // ─── Table detection ─────────────────────────────────────────────────────────
@@ -18,7 +19,11 @@ interface TableRange {
 
 export type TableAction =
   | 'addRow' | 'deleteRow' | 'addColumn' | 'deleteColumn'
+  | 'moveRowUp' | 'moveRowDown' | 'moveColumnLeft' | 'moveColumnRight'
   | 'alignLeft' | 'alignCenter' | 'alignRight';
+
+/** What a "+" button adds. */
+export type TableAxis = 'row' | 'column';
 
 export interface TableCursorInfo {
   /** 0 = header. */
@@ -33,6 +38,15 @@ const ACTION_ALIGN: Partial<Record<TableAction, TableAlign>> = {
   alignCenter: 'center',
   alignRight: 'right',
 };
+
+type MoveAction = Extract<TableAction, `move${string}`>;
+
+const ACTION_MOVE: Partial<Record<TableAction, { row: number; col: number }>> = {
+  moveRowUp: { row: -1, col: 0 },
+  moveRowDown: { row: 1, col: 0 },
+  moveColumnLeft: { row: 0, col: -1 },
+  moveColumnRight: { row: 0, col: 1 },
+} satisfies Record<MoveAction, { row: number; col: number }>;
 
 /** Top-level GFM tables only: tables nested in lists or quotes keep their raw markdown. */
 function findTables(state: EditorState): TableRange[] {
@@ -141,6 +155,44 @@ export function moveToCell(view: EditorView, delta: 1 | -1): boolean {
   return true;
 }
 
+/** Whether the row (column) of the cell can move that way: the header is not a row to move, nor a place to move one to. */
+export function canMoveInTable({ row, col, rowCount, columnCount }: TableCursorInfo, action: MoveAction): boolean {
+  switch (action) {
+    case 'moveRowUp':
+      return row > 1;
+    case 'moveRowDown':
+      return row > 0 && row < rowCount - 1;
+    case 'moveColumnLeft':
+      return col > 0;
+    case 'moveColumnRight':
+      return col < columnCount - 1;
+  }
+}
+
+/**
+ * Adds an empty row (column) at the end of the table at `pos`. A table shown as markdown gets the caret in the new
+ * cell; a rendered one stays rendered, so that several rows can be added in a row.
+ */
+export function growTable(view: EditorView, pos: number, axis: TableAxis): boolean {
+  const { state } = view;
+  const table = tableAtPos(state, pos);
+  const model = table ? parseTable(table.text)?.model : null;
+
+  if (!table || !model || !canGrowTables(state)) {
+    return false;
+  }
+
+  const grown = axis === 'row' ? insertRow(model, model.rows.length) : insertColumn(model, model.header.length);
+
+  if (selectionTouches(state, table)) {
+    commitTable(view, table, grown, axis === 'row' ? grown.rows.length : 0, axis === 'row' ? 0 : model.header.length);
+  } else {
+    view.dispatch({ changes: { from: table.from, to: table.to, insert: serializeTable(grown).text }, userEvent: 'input' });
+  }
+
+  return true;
+}
+
 export function applyTableAction(view: EditorView, action: TableAction): boolean {
   const head = view.state.selection.main.head;
   const table = tableAtPos(view.state, head);
@@ -153,9 +205,20 @@ export function applyTableAction(view: EditorView, action: TableAction): boolean
   let model = parsed.model;
   let { row, col } = cellAt(parsed, head - table.from);
   const align = ACTION_ALIGN[action];
+  const move = ACTION_MOVE[action];
 
   if (align) {
     model = alignColumn(model, col, align);
+  } else if (move) {
+    const info = { row, col, rowCount: model.rows.length + 1, columnCount: model.header.length };
+
+    if (!canMoveInTable(info, action as MoveAction)) {
+      return false;
+    }
+
+    model = move.row !== 0 ? moveRow(model, row - 1, row - 1 + move.row) : moveColumn(model, col, col + move.col);
+    row += move.row;
+    col += move.col;
   } else if (action === 'addRow') {
     model = insertRow(model, row);
     row++;
@@ -279,15 +342,63 @@ function renderInline(parent: Node, text: string): void {
   flush();
 }
 
-// ─── Widget ──────────────────────────────────────────────────────────────────
+// ─── Widgets ─────────────────────────────────────────────────────────────────
+
+/** "+" button adding a row (column) at the end of the table holding `anchor`. */
+function buildAddButton(view: EditorView, axis: TableAxis, anchor: HTMLElement): HTMLButtonElement {
+  const button = document.createElement('button');
+  const label = translatorOf(view.state)(axis === 'row' ? 'editor.table.addRow' : 'editor.table.addColumn');
+
+  button.type = 'button';
+  button.className = `cm-md-table-add cm-md-table-add-${axis}`;
+  button.textContent = '+';
+  button.title = label;
+  button.setAttribute('aria-label', label);
+  // Keeps the editor focus and its selection
+  button.addEventListener('mousedown', event => event.preventDefault());
+  button.addEventListener('click', () => growTable(view, view.posAtDOM(anchor), axis));
+
+  return button;
+}
+
+/** "+" buttons of a table shown as markdown: after its header line (column) and under its last line (row). */
+class TableAddWidget extends WidgetType {
+  constructor(private readonly axis: TableAxis, private readonly width: number) {
+    super();
+  }
+
+  override eq(other: TableAddWidget): boolean {
+    return other.axis === this.axis && other.width === this.width;
+  }
+
+  override ignoreEvent(): boolean {
+    return true;
+  }
+
+  override toDOM(view: EditorView): HTMLElement {
+    const wrap = document.createElement(this.axis === 'row' ? 'div' : 'span');
+
+    wrap.className = `cm-md-table-source-add cm-md-table-source-add-${this.axis}`;
+
+    const button = buildAddButton(view, this.axis, wrap);
+
+    if (this.axis === 'row') {
+      button.style.width = `${this.width}ch`;
+    }
+
+    wrap.appendChild(button);
+
+    return wrap;
+  }
+}
 
 class TableWidget extends WidgetType {
-  constructor(private readonly text: string) {
+  constructor(private readonly text: string, private readonly editable: boolean) {
     super();
   }
 
   override eq(other: TableWidget): boolean {
-    return other.text === this.text;
+    return other.text === this.text && other.editable === this.editable;
   }
 
   override ignoreEvent(): boolean {
@@ -316,7 +427,17 @@ class TableWidget extends WidgetType {
 
       row.forEach((cell, col) => tr.appendChild(this.buildCell('td', cell, index + 1, col, parsed.model.align[col]!)));
     });
-    wrap.appendChild(table);
+
+    const grid = document.createElement('div');
+
+    grid.className = 'cm-md-table-grid';
+    grid.appendChild(table);
+
+    if (this.editable) {
+      grid.append(buildAddButton(view, 'column', wrap), buildAddButton(view, 'row', wrap));
+    }
+
+    wrap.appendChild(grid);
 
     // Clicking a cell reveals the raw markdown with the caret in that cell
     wrap.addEventListener('mousedown', (event) => {
@@ -378,13 +499,19 @@ function selectionTouches(state: EditorState, table: TableRange): boolean {
   return state.selection.ranges.some(range => range.from <= table.to && range.to >= table.from);
 }
 
+/** No "+" buttons on a read-only document, nor on the quick notes while none is edited (`editable` is then off). */
+function canGrowTables(state: EditorState): boolean {
+  return !state.readOnly && state.facet(EditorView.editable);
+}
+
 function buildTableDecorations(state: EditorState): DecorationSet {
   const decorations: Range<Decoration>[] = [];
   const lineDecoration = Decoration.line({ class: 'cm-md-table-line' });
+  const growable = canGrowTables(state);
 
   for (const table of findTables(state)) {
     if (!selectionTouches(state, table)) {
-      decorations.push(Decoration.replace({ widget: new TableWidget(table.text), block: true }).range(table.from, table.to));
+      decorations.push(Decoration.replace({ widget: new TableWidget(table.text, growable), block: true }).range(table.from, table.to));
       continue;
     }
 
@@ -393,6 +520,15 @@ function buildTableDecorations(state: EditorState): DecorationSet {
 
     for (let number = state.doc.lineAt(table.from).number; number <= lastLine; number++) {
       decorations.push(lineDecoration.range(state.doc.line(number).from));
+    }
+
+    if (growable) {
+      const header = state.doc.lineAt(table.from);
+
+      decorations.push(
+        Decoration.widget({ widget: new TableAddWidget('column', 0), side: 1 }).range(header.to),
+        Decoration.widget({ widget: new TableAddWidget('row', header.length), block: true, side: 1 }).range(table.to),
+      );
     }
   }
 
@@ -403,7 +539,7 @@ function buildTableDecorations(state: EditorState): DecorationSet {
 const tableDecorations = StateField.define<DecorationSet>({
   create: buildTableDecorations,
   update(decorations, tr) {
-    if (tr.docChanged || tr.selection || syntaxTree(tr.state) !== syntaxTree(tr.startState)) {
+    if (tr.docChanged || tr.selection || canGrowTables(tr.startState) !== canGrowTables(tr.state) || syntaxTree(tr.state) !== syntaxTree(tr.startState)) {
       return buildTableDecorations(tr.state);
     }
 
@@ -452,6 +588,22 @@ const tableKeymap = keymap.of([
 const tableDomHandlers = EditorView.domEventHandlers({
   blur(_event, view) {
     formatTableAtCursor(view);
+
+    return false;
+  },
+  contextmenu(event, view) {
+    // The menu acts on the cell of the caret: a right click in the markdown brings it to the cell clicked. Not for the
+    // event replayed by a rendered table (the caret is already placed), nor for a long press (it selects text).
+    if (!event.isTrusted || (event as PointerEvent).pointerType === 'touch') {
+      return false;
+    }
+
+    const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
+    const { from, to } = view.state.selection.main;
+
+    if (pos !== null && (pos < from || pos > to) && tableAtPos(view.state, pos)) {
+      view.dispatch({ selection: { anchor: pos } });
+    }
 
     return false;
   },
@@ -509,6 +661,57 @@ const tableTheme = EditorView.baseTheme({
     background: 'var(--daftr-bg-chip)',
     fontWeight: '600',
     color: 'var(--daftr-text-strong)',
+  },
+  '.cm-md-table-grid': {
+    display: 'grid',
+    gridTemplateColumns: 'auto auto',
+    justifyContent: 'start',
+    gap: '3px',
+    width: 'fit-content',
+  },
+  '.cm-md-table-add': {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxSizing: 'border-box',
+    padding: '0',
+    border: '1px solid var(--daftr-border)',
+    borderRadius: '3px',
+    background: 'transparent',
+    color: 'var(--daftr-text-dimmed)',
+    fontFamily: 'inherit',
+    fontSize: '13px',
+    lineHeight: '1',
+    cursor: 'pointer',
+    opacity: '0',
+    transition: 'opacity 0.12s',
+  },
+  '.cm-md-table-add-column': { width: '18px' },
+  '.cm-md-table-add-row': { height: '18px' },
+  // Hidden until the pointer is over the table; always there while its markdown is edited
+  '.cm-md-table-wrap:hover .cm-md-table-add, .cm-md-table-add:focus-visible, .cm-md-table-source-add .cm-md-table-add': { opacity: '1' },
+  '.cm-md-table-add:hover': {
+    background: 'rgba(var(--daftr-hover-rgb), 0.08)',
+    color: 'var(--daftr-text-strong)',
+  },
+  '.cm-md-table-source-add-column .cm-md-table-add': {
+    display: 'inline-flex',
+    height: '18px',
+    marginLeft: '6px',
+    verticalAlign: 'middle',
+  },
+  '.cm-md-table-source-add-row': {
+    // Padding, not margin (see above); same font as the lines, for the button to be as wide as them
+    padding: '3px 0',
+    fontFamily: 'var(--daftr-font-mono)',
+    fontSize: '0.92em',
+  },
+  '.cm-md-table-source-add-row .cm-md-table-add': { maxWidth: '100%', fontSize: 'inherit' },
+  // No hover on a touch screen, and a finger needs more room
+  '@media (hover: none)': {
+    '.cm-md-table-add': { opacity: '1' },
+    '.cm-md-table-add-column': { width: '32px' },
+    '.cm-md-table-add-row': { height: '32px' },
   },
   '.cm-md-table-line': {
     fontFamily: 'var(--daftr-font-mono)',

@@ -36,6 +36,7 @@ import { TranslationKey } from '../../core/i18n/translations';
 import { NoteExportService } from '../../core/services/note-export.service';
 import { PendingSavesService } from '../../core/services/pending-saves.service';
 import { noteExportMenu } from '../../core/utils/export-menu.util';
+import { TABLE_ACTION_PREFIX, tableMenu } from '../../core/utils/table-menu.util';
 import { FoldersService } from '../../core/services/folders.service';
 import { AppSettings, QUICK_NOTE_TAG } from '../../core/models/settings.model';
 import { slashCommandExtensions, slashPlaceholder } from '../../shared/codemirror/slash-commands';
@@ -1058,17 +1059,7 @@ export class EditorComponent implements OnDestroy, OnChanges {
         const table = this.editorView ? describeTableAtCursor(this.editorView.state) : null;
 
         if (table) {
-          items.push(
-            { divider: true },
-            { id: 'table:addRow', label: t('editor.menu.table.insertRowBelow') },
-            { id: 'table:deleteRow', label: t('editor.menu.table.deleteRow'), disabled: table.row === 0 },
-            { id: 'table:addColumn', label: t('editor.menu.table.insertColumnRight') },
-            { id: 'table:deleteColumn', label: t('editor.menu.table.deleteColumn'), disabled: table.columnCount <= 1 },
-            { divider: true },
-            { id: 'table:alignLeft', label: t('editor.menu.table.alignLeft') },
-            { id: 'table:alignCenter', label: t('editor.menu.table.alignCenter') },
-            { id: 'table:alignRight', label: t('editor.menu.table.alignRight') },
-          );
+          items.push({ divider: true }, ...tableMenu(t, table));
         }
 
         if (this.noteExport.canExport(this.activeNote()?.id ?? null)) {
@@ -1093,8 +1084,8 @@ export class EditorComponent implements OnDestroy, OnChanges {
     } else if (id === 'draft' && view) {
       toggleDraft(view);
       view.focus();
-    } else if (id.startsWith('table:') && view) {
-      applyTableAction(view, id.slice('table:'.length) as TableAction);
+    } else if (id.startsWith(TABLE_ACTION_PREFIX) && view) {
+      applyTableAction(view, id.slice(TABLE_ACTION_PREFIX.length) as TableAction);
     }
   }
 

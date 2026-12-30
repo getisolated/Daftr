@@ -24,9 +24,17 @@ export const EN_EDITOR = {
   'editor.menu.table.deleteRow': 'Delete row',
   'editor.menu.table.insertColumnRight': 'Insert column right',
   'editor.menu.table.deleteColumn': 'Delete column',
+  'editor.menu.table.moveRowUp': 'Move row up',
+  'editor.menu.table.moveRowDown': 'Move row down',
+  'editor.menu.table.moveColumnLeft': 'Move column left',
+  'editor.menu.table.moveColumnRight': 'Move column right',
   'editor.menu.table.alignLeft': 'Align column left',
   'editor.menu.table.alignCenter': 'Align column center',
   'editor.menu.table.alignRight': 'Align column right',
+
+  // "+" buttons around a table
+  'editor.table.addRow': 'Add a row',
+  'editor.table.addColumn': 'Add a column',
 
   // Copy / export menu (notes and folders)
   'editor.export.exportAs': 'Export as',

@@ -26,9 +26,17 @@ export const FR_EDITOR: Record<keyof typeof EN_EDITOR, string> = {
   'editor.menu.table.deleteRow': 'Supprimer la ligne',
   'editor.menu.table.insertColumnRight': 'Insérer une colonne à droite',
   'editor.menu.table.deleteColumn': 'Supprimer la colonne',
+  'editor.menu.table.moveRowUp': 'Déplacer la ligne vers le haut',
+  'editor.menu.table.moveRowDown': 'Déplacer la ligne vers le bas',
+  'editor.menu.table.moveColumnLeft': 'Déplacer la colonne à gauche',
+  'editor.menu.table.moveColumnRight': 'Déplacer la colonne à droite',
   'editor.menu.table.alignLeft': 'Aligner la colonne à gauche',
   'editor.menu.table.alignCenter': 'Centrer la colonne',
   'editor.menu.table.alignRight': 'Aligner la colonne à droite',
+
+  // Boutons « + » autour d’un tableau
+  'editor.table.addRow': 'Ajouter une ligne',
+  'editor.table.addColumn': 'Ajouter une colonne',
 
   // Menu copier / exporter (notes et dossiers)
   'editor.export.exportAs': 'Exporter au format',
