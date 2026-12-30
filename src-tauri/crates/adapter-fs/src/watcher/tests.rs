@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -105,13 +106,17 @@ fn reports_changed_markdown_files() {
     );
 }
 
-/// Chemins d'images signalés jusqu'à ce que `expected` en fasse partie.
-fn wait_for_image(events: &Receiver<CollectionEvent>, expected: &str) -> Vec<String> {
+/// Attend que `expected`, ou un dossier qui le contient, soit signalé : l'aperçu recharge aussi
+/// les images d'un dossier signalé. Selon le système, un dossier tout juste créé est signalé à
+/// la place de ses fichiers (Linux) ou en plus d'eux (macOS).
+fn wait_for_image(events: &Receiver<CollectionEvent>, expected: &str) {
     loop {
         if let CollectionEvent::ImagesChanged { paths, .. } = next(events)
-            && paths.iter().any(|path| path == expected)
+            && paths
+                .iter()
+                .any(|path| Path::new(expected).starts_with(path))
         {
-            return paths;
+            return;
         }
     }
 }
@@ -125,7 +130,7 @@ fn reports_images_added_modified_and_removed() {
     next(&events);
 
     std::fs::write(&image, "one").unwrap();
-    assert_eq!(wait_for_image(&events, "PA/fig.jpg"), ["PA/fig.jpg"]);
+    wait_for_image(&events, "PA/fig.jpg");
 
     std::thread::sleep(Duration::from_millis(600));
     while events.try_recv().is_ok() {}
