@@ -15,6 +15,7 @@ import { MobileTopBarComponent } from './features/mobile/mobile-top-bar.componen
 import { MobileTabsComponent } from './features/mobile/mobile-tabs.component';
 import { DrawerSwipeDirective } from './features/mobile/drawer-swipe.directive';
 import { CompactLayoutService } from './core/services/compact-layout.service';
+import { CapabilitiesService } from './core/services/capabilities.service';
 import { BackButtonService } from './core/services/back-button.service';
 import { NotesService } from './core/services/notes.service';
 import { TabsService } from './core/services/tabs.service';
@@ -207,6 +208,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   protected readonly compactLayout = inject(CompactLayoutService);
   protected readonly compact = this.compactLayout.compact;
+  private readonly can = inject(CapabilitiesService).can;
   private readonly backButton = inject(BackButtonService);
 
   readonly activeNoteId = this.tabsService.activeNoteId;
@@ -247,7 +249,9 @@ export class AppComponent implements OnInit, OnDestroy {
     // Zen mode keeps the window above the other applications when the setting asks for it (`zenAlwaysOnTop`)
     effect(() => {
       const onTop = this.zenMode() && this.settingsService.settings().zenAlwaysOnTop;
-      void this.bridge.setAlwaysOnTop(onTop);
+      if (this.can.windowControls) {
+        void this.bridge.setAlwaysOnTop(onTop);
+      }
     });
 
     // Opening a note on a phone brings it to the front: the drawer and the pages over it close
