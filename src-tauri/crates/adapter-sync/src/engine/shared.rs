@@ -93,6 +93,9 @@ pub(crate) struct Retry {
 /// État mutable du moteur.
 pub(crate) struct State<P> {
     pub paused: bool,
+    /// Moteur arrêté : seul un `Engine::refresh` explicite le relance, jamais une tâche de fond
+    /// encore en route.
+    pub stopped: bool,
     /// Port d'écoute demandé (0 : choisi par le système).
     pub port: u16,
     pub device_name: DeviceName,
@@ -149,6 +152,7 @@ impl<P: ProfileKey> Shared<P> {
     ) -> Arc<Self> {
         let state = State {
             paused: false,
+            stopped: false,
             port: config.port,
             device_name: config.device_name.clone(),
             runtime: None,
@@ -200,7 +204,8 @@ impl<P: ProfileKey> Shared<P> {
     }
 
     /// Enregistre une session avec `remote` si elle l'emporte sur celle déjà ouverte (une
-    /// seule connexion par paire d'appareils) ; rend son numéro, `None` si elle doit fermer.
+    /// seule connexion par paire d'appareils) ; rend son numéro, `None` si elle doit fermer (aussi
+    /// quand le moteur est arrêté : la connexion a pu commencer avant).
     pub(crate) fn register_session(
         &self,
         remote: DeviceKey,
@@ -209,6 +214,9 @@ impl<P: ProfileKey> Shared<P> {
     ) -> Option<u64> {
         let local = self.identity.key();
         let mut state = self.state();
+        if state.stopped {
+            return None;
+        }
         if let Some(existing) = state.sessions.get(&remote)
             && !new_session_wins(existing.initiator, initiator, &local, &remote)
         {

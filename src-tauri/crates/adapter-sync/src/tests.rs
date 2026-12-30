@@ -6,4 +6,4 @@ mod pairing;
 mod removal;
 mod security;
 mod sessions;
-mod support;
+pub(crate) mod support;

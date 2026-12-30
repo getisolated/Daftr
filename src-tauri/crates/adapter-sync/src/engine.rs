@@ -169,8 +169,10 @@ impl<P: ProfileKey> Engine<P> {
     /// Relit les profils synchronisés : démarre ou arrête l'écoute et l'annonce, réannonce
     /// les espaces aux appareils connectés. À appeler après la création d'un espace,
     /// l'activation ou la désactivation d'un profil. Erreur si l'écoute ne peut pas s'ouvrir
-    /// (aussi signalée par l'état [`SyncStatus::Error`]).
+    /// (aussi signalée par l'état [`SyncStatus::Error`]). Relance un moteur arrêté par
+    /// [`Engine::shutdown`].
     pub async fn refresh(&self) -> Result<()> {
+        self.shared.state().stopped = false;
         runtime::refresh(&self.shared).await
     }
 
@@ -349,7 +351,7 @@ impl<P: ProfileKey> Engine<P> {
         self.shared.listening_port()
     }
 
-    /// Arrête tout (connexions, écoute, annonce, tâches).
+    /// Arrête tout (connexions, écoute, annonce, tâches), jusqu'au prochain [`Engine::refresh`].
     pub async fn shutdown(&self) {
         runtime::shutdown(&self.shared).await;
     }
