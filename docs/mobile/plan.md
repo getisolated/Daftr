@@ -176,7 +176,7 @@ Xiaomi M2101K9G, Android 12, WebView 159, version de débogage.
 - Une modification qui ne touche qu'Android ne publie pas de version PC. La release Android est lancée à la main au début.
 - La compatibilité de la synchronisation dépend de la version du protocole, jamais de celle des applications.
 
-À reprendre au lot 2 : `gen/` est ignoré par git alors que le projet Android doit être versionné ; le modèle Tauri cible l'API 37, à ramener à 36.
+La version mobile est dans `src-tauri/crates/desktop/tauri.android.conf.json`, à partir de `0.1.0` ; Tauri en déduit le `versionCode`. Le projet Android (`gen/android`) est versionné et cible l'API 36.
 
 ## 7. Critères d'acceptation de la V1
 

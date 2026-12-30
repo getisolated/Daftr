@@ -81,3 +81,43 @@ jobs:
       - name: Test (Rust)
         working-directory: src-tauri
         run: cargo test --workspace
+
+  android:
+    name: Compilation Android
+    # Pull requests seulement : un échec Android ne doit jamais bloquer une release PC, qui
+    # appelle ce même workflow.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Le SDK et le NDK sont préinstallés sur le runner ; Tauri lit le NDK dans `NDK_HOME`.
+      - name: Build (APK de débogage)
+        run: NDK_HOME="$ANDROID_NDK_HOME" npx tauri android build --debug --apk --target aarch64 --ci
