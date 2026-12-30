@@ -197,9 +197,9 @@ const REMOTE_CHANGE_BADGE_MS = 8000;
           <app-find-panel />
         } @else if (outlineShown()) {
           @if (compactLayout.compact()) {
-            <div class="toc-backdrop" (click)="compactLayout.setOutline(false)"></div>
+            <div class="toc-backdrop" animate.leave="veil-leave" (click)="compactLayout.setOutline(false)"></div>
           }
-          <nav #toc class="toc" [attr.aria-label]="i18n.t('editor.toc.label')">
+          <nav #toc class="toc" animate.leave="sheet-leave" [attr.aria-label]="i18n.t('editor.toc.label')">
             @if (compactLayout.compact()) {
               <div class="toc-title">{{ i18n.t('editor.toc.label') }}</div>
             }
@@ -239,6 +239,7 @@ const REMOTE_CHANGE_BADGE_MS = 8000;
     </div>
     @if (ctxMenu(); as menu) {
       <app-context-menu
+        animate.leave="sheet-leave"
         [items]="menu.items"
         [x]="menu.x"
         [y]="menu.y"

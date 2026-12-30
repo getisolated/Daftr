@@ -8,8 +8,21 @@ html.mobile {
   text-size-adjust: 100%;
 }
 
-@keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } }
+// ── Transitions: what opens comes from where it belongs, what closes goes back there ──
+$out: cubic-bezier(0.2, 0, 0, 1);
+
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@keyframes sheet-out { to { transform: translateY(100%); } }
 @keyframes veil-in { from { opacity: 0; } }
+@keyframes veil-out { to { opacity: 0; } }
+@keyframes page-in { from { transform: translateX(100%); } }
+@keyframes page-out { to { transform: translateX(100%); } }
+@keyframes forward-in { from { transform: translateX(48px); opacity: 0; } }
+@keyframes back-in { from { transform: translateX(-48px); opacity: 0; } }
+@keyframes dialog-in { from { transform: scale(0.94); opacity: 0; } }
+@keyframes dialog-out { to { transform: scale(0.96); opacity: 0; } }
+@keyframes pop-in { from { transform: scale(0.5); opacity: 0; } }
+@keyframes pop-out { to { transform: scale(0.5); opacity: 0; } }
 
 @mixin sheet {
   position: fixed;
@@ -24,7 +37,7 @@ html.mobile {
   border-radius: 20px 20px 0 0;
   background: var(--daftr-bg-panel);
   box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.35);
-  animation: sheet-in 0.18s ease-out;
+  animation: sheet-in 0.26s $out;
 
   // The handle
   &::before {
@@ -65,6 +78,23 @@ html.mobile {
 }
 
 html.compact.mobile {
+  // Changing profile reloads the page: it fades out, then in again
+  .app-shell, app-unlock { animation: veil-in 0.25s ease-out; transition: opacity 0.18s ease-in; }
+  &.leaving .app-shell, &.leaving app-unlock { opacity: 0; }
+
+  // Home and note take turns: each one animates when it is shown again
+  app-home { animation: back-in 0.22s $out; }
+  app-editor { animation: forward-in 0.22s $out; }
+  app-markdown-preview { animation: veil-in 0.18s ease-out; }
+
+  // Closing: nothing under the finger may be pressed twice
+  .page-leave, .sheet-leave, .veil-leave, .dialog-leave, .card-leave, .fab-leave { pointer-events: none; }
+  .page-leave { animation: page-out 0.2s ease-in forwards; }
+  .veil-leave { animation: veil-out 0.2s ease-in forwards; }
+  .dialog-leave { animation: veil-out 0.16s ease-in forwards; .dialog { animation: dialog-out 0.16s ease-in forwards; } }
+  .card-leave { animation: pop-out 0.16s ease-in forwards; }
+  .fab-leave { animation: pop-out 0.14s ease-in forwards; }
+
   // Below 16 px, a focused field makes the web view zoom in
   input:not([type='checkbox']):not([type='range']), textarea { font-size: 16px; }
 
@@ -78,14 +108,18 @@ html.compact.mobile {
     width: min(316px, calc(100vw - 56px)) !important;
     border-right: none;
     visibility: hidden;
-    transition: left 0.2s ease-out, visibility 0s 0.2s;
+    transition: left 0.24s $out, visibility 0s 0.24s;
+    animation: none;
 
     &.drawer-open {
       left: 0;
       visibility: visible;
       box-shadow: 8px 0 32px rgba(0, 0, 0, 0.35);
-      transition: left 0.2s ease-out;
+      transition: left 0.24s $out;
     }
+
+    // Under the finger (DrawerSwipeDirective)
+    &.drawer-dragged { visibility: visible; transition: none; }
 
     // Asked from the page while the drawer is closed
     > app-context-menu, > app-confirm-dialog, > app-move-to-dialog, > app-color-picker { visibility: visible; }
@@ -122,7 +156,20 @@ html.compact.mobile {
     .footer-btn svg { width: 20px; height: 20px; }
   }
 
-  .drawer-veil { position: fixed; inset: 0; z-index: 999; background: rgba(0, 0, 0, 0.5); animation: veil-in 0.2s ease-out; }
+  .drawer-veil {
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    background: rgba(0, 0, 0, 0.5);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.24s ease-out;
+    &.open { opacity: 1; pointer-events: auto; }
+  }
+  .sheet-veil, .select-veil { position: fixed; inset: 0; z-index: 1999; background: rgba(0, 0, 0, 0.5); animation: veil-in 0.22s ease-out; }
+  .select-veil { z-index: 2099; }
+
+  .back-btn { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 48px; padding: 0; border: none; background: none; color: var(--daftr-text-strong); }
 
   .selection-bar {
     display: flex;
@@ -182,6 +229,7 @@ html.compact.mobile {
     background: var(--daftr-accent);
     color: #fff;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    animation: pop-in 0.2s $out;
     &:active { background: var(--daftr-accent-hover); }
   }
 
@@ -194,8 +242,9 @@ html.compact.mobile {
     .cm-editor { font-size: 16px; }
     .cm-editor .cm-lineNumbers .cm-gutterElement { padding-left: 4px; }
 
-    .toc-backdrop { position: fixed; inset: 0; z-index: 940; background: rgba(0, 0, 0, 0.5); animation: veil-in 0.2s ease-out; }
+    .toc-backdrop { position: fixed; inset: 0; z-index: 940; background: rgba(0, 0, 0, 0.5); animation: veil-in 0.22s ease-out; }
     .toc { @include sheet; z-index: 950; margin: 0; }
+    .toc.sheet-leave { animation: sheet-out 0.2s ease-in forwards; }
     .toc-title { flex: none; padding: 4px 20px 10px; font-size: 17px; font-weight: 700; color: var(--daftr-text-strong); }
     .toc-item {
       height: 48px;
@@ -248,8 +297,9 @@ html.compact.mobile {
 
   // ── Menus as bottom sheets ──
   app-context-menu {
-    .ctx-backdrop { background: rgba(0, 0, 0, 0.5); animation: veil-in 0.2s ease-out; }
+    .ctx-backdrop { background: rgba(0, 0, 0, 0.5); animation: veil-in 0.22s ease-out; }
     .ctx-menu { @include sheet; left: 0 !important; top: auto !important; }
+    &.sheet-leave { animation: veil-out 0.2s ease-in forwards; .ctx-menu { animation: sheet-out 0.2s ease-in forwards; } }
     .ctx-heading { padding: 4px 20px 10px; font-size: 17px; font-weight: 700; color: var(--daftr-text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .ctx-group { padding: 10px 20px 4px; font-size: 13px; font-weight: 600; color: var(--daftr-text-dimmed); }
     .ctx-item { min-height: 48px; padding: 0 20px; gap: 16px; font-size: 15px; }
@@ -263,15 +313,16 @@ html.compact.mobile {
     @include sheet;
     left: 0 !important;
     bottom: 0 !important;
-    // Its veil: the menu has none of its own
-    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.5);
+    &.sheet-leave { animation: sheet-out 0.2s ease-in forwards; }
     .menu-title { padding: 4px 20px 10px; font-size: 17px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--daftr-text-strong); }
     .menu-item { min-height: 48px; padding: 0 20px; gap: 16px; font-size: 15px; }
     .divider { margin: 6px 0; }
   }
 
   app-move-to-dialog {
+    .backdrop { animation: veil-in 0.22s ease-out; }
     .dialog { @include sheet; height: 75vh; padding: 0 16px 16px; }
+    &.sheet-leave { animation: veil-out 0.2s ease-in forwards; .dialog { animation: sheet-out 0.2s ease-in forwards; } }
     .title { font-size: 17px; font-weight: 700; }
     .filter { height: 44px; padding: 0 12px; border-radius: 10px; }
     .options { flex: 1; }
@@ -282,7 +333,8 @@ html.compact.mobile {
 
   // ── Dialogs ──
   app-confirm-dialog, app-password-prompt {
-    .dialog { width: calc(100vw - 48px); max-width: 420px; padding: 24px 20px 20px; border-radius: 20px; }
+    .backdrop { animation: veil-in 0.18s ease-out; }
+    .dialog { animation: dialog-in 0.2s $out; width: calc(100vw - 48px); max-width: 420px; padding: 24px 20px 20px; border-radius: 20px; }
     .title { font-size: 18px; font-weight: 700; }
     .message { font-size: 15px; }
     .actions { flex-direction: column; flex-wrap: nowrap; gap: 10px; }
@@ -291,8 +343,12 @@ html.compact.mobile {
   }
 
   app-profile-settings-dialog {
-    .dialog { @include full-screen; padding: 16px; gap: 20px; }
-    .title { font-size: 20px; font-weight: 700; }
+    animation: page-in 0.26s $out;
+    &.page-leave { animation: page-out 0.2s ease-in forwards; }
+    .backdrop { display: none; }
+    .dialog { @include full-screen; padding: 0 16px 16px; gap: 20px; }
+    .page-header { display: flex; align-items: center; flex: none; height: 56px; margin: 0 -12px; }
+    .title { padding: 0 4px; font-size: 20px; font-weight: 700; }
     .identity { flex-direction: column; align-items: stretch; app-profile-avatar { align-self: center; } }
     .field { font-size: 14px; gap: 8px; }
     .input { height: 48px; padding: 0 14px; border-radius: 12px; }
@@ -300,13 +356,16 @@ html.compact.mobile {
     .expander { min-height: 52px; font-size: 15px; }
     app-checkbox { font-size: 15px; }
     .actions { flex-direction: column; flex-wrap: nowrap; gap: 10px; margin-top: auto; }
-    .actions .btn { @include wide-button; margin: 0; &.delete-btn { order: 1; } }
+    .actions .btn { @include wide-button; margin: 0; 
+      // Destructive text button: no background, only the red text
+      &.delete-btn { order: 1; border-color: transparent; background: none; color: var(--daftr-danger); &:active { background: color-mix(in srgb, var(--daftr-danger) 12%, transparent); } }
+    }
   }
 
   // ── Search and commands ──
   app-palette {
-    .palette-backdrop { padding: 0; }
-    .palette-panel { @include full-screen; display: flex; flex-direction: column; background: var(--daftr-bg); }
+    .palette-backdrop { padding: 0; background: none; animation: page-in 0.26s $out; &.page-leave { animation: page-out 0.2s ease-in forwards; } }
+    .palette-panel { @include full-screen; animation: none; display: flex; flex-direction: column; background: var(--daftr-bg); }
     .palette-input-wrap { flex: none; gap: 4px; height: 64px; padding: 8px 12px 8px 4px; }
     .palette-back { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 48px; padding: 0; border: none; background: none; color: var(--daftr-text-strong); }
     .palette-icon { display: none; }
@@ -325,11 +384,13 @@ html.compact.mobile {
 
   // ── Settings: the categories, then one page each ──
   app-settings {
-    .modal { @include full-screen; background: var(--daftr-bg); font-size: 15px; }
+    .backdrop { background: none; animation: page-in 0.26s $out; &.page-leave { animation: page-out 0.2s ease-in forwards; } }
+    .modal { @include full-screen; background: var(--daftr-bg); font-size: 15px; animation: none; }
+    .body { animation: forward-in 0.22s $out; }
+    .categories.returned { animation: back-in 0.22s $out; }
     .header { padding: 0 0 8px; }
     .title-row { justify-content: flex-start; height: 56px; margin: 0; padding: 0 4px; }
     .title-row .icon-btn { display: none; }
-    .back-btn { display: flex; align-items: center; justify-content: center; width: 44px; height: 48px; padding: 0; border: none; background: none; color: var(--daftr-text-strong); }
     .title { padding: 0 4px; font-size: 20px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--daftr-text-strong); }
     .search { margin: 0 16px; &.hidden { display: none; } input { height: 46px; padding: 0 14px; border-radius: 12px; } .count { display: none; } }
     .toc { display: none; }
@@ -378,17 +439,31 @@ html.compact.mobile {
     .categories-version { margin: 0; padding: 20px; text-align: center; font-size: 13px; color: var(--daftr-text-dimmed); }
   }
 
-  app-select .option { height: 44px; padding: 0 14px; font-size: 15px; }
+  // The list of a drop-down is a sheet as well
+  app-select {
+    .panel { @include sheet; left: 0 !important; top: auto !important; min-width: 0 !important; z-index: 2100; max-height: 70vh; overscroll-behavior: contain; }
+    .panel.sheet-leave { animation: sheet-out 0.2s ease-in forwards; }
+    .option { height: 48px; padding: 0 20px; gap: 16px; font-size: 15px; }
+  }
 
   // ── Synchronization ──
   app-sync-screen {
-    .dialog { @include full-screen; }
-    .header { height: 56px; padding: 0 8px 0 16px; box-sizing: border-box; }
-    .title { font-size: 20px; font-weight: 700; }
-    .close { width: 44px; height: 44px; }
+    animation: page-in 0.26s $out;
+    &.page-leave { animation: page-out 0.2s ease-in forwards; }
+    .backdrop { display: none; }
+    .dialog { @include full-screen; background: var(--daftr-bg); }
+    // The state goes under the title
+    .header { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 0; padding: 4px; }
+    .title { padding: 0 4px; font-size: 20px; font-weight: 700; }
+    .status { grid-column: 2; margin-top: -8px; padding: 0 4px 8px; font-size: 13px; }
+    .left.returned { animation: back-in 0.22s $out; }
+    .link-device { width: 100%; height: 48px; font-size: 15px; font-weight: 600; }
     .columns { flex-direction: column; overflow-y: auto; }
     .left { flex: none; overflow: visible; padding: 16px; }
-    .right { width: auto; padding: 16px; border-left: none; border-top: 1px solid var(--daftr-border-soft); overflow: visible; }
+    .right { width: auto; padding: 24px 16px; border: none; overflow: visible; animation: forward-in 0.22s $out; .section { display: none; } }
+    .link { min-height: 44px; font-size: 15px; }
+    .code { font-size: 36px; }
+    .countdown, .addresses { font-size: 13px; }
     .btn { min-height: 44px; padding: 0 16px; border-radius: 12px; font-size: 14px; }
     .head { flex-direction: column; align-items: stretch; gap: 10px; }
     app-select, app-select .trigger { width: 100%; max-width: none; }
@@ -409,5 +484,17 @@ html.compact.mobile {
     .others { width: 100%; }
     .others-title { font-size: 13px; letter-spacing: 0; text-transform: none; }
     .other { height: 52px; font-size: 15px; border-radius: 10px; }
+  }
+}
+
+html.compact.mobile app-mobile-tabs {
+  animation: page-in 0.26s $out;
+  &.page-leave { animation: page-out 0.2s ease-in forwards; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.compact.mobile *, html.compact.mobile *::before, html.compact.mobile *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }

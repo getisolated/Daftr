@@ -13,6 +13,7 @@ import { SidebarComponent } from './features/sidebar/sidebar.component';
 import { ZenSidebarComponent } from './features/sidebar/zen-sidebar.component';
 import { MobileTopBarComponent } from './features/mobile/mobile-top-bar.component';
 import { MobileTabsComponent } from './features/mobile/mobile-tabs.component';
+import { DrawerSwipeDirective } from './features/mobile/drawer-swipe.directive';
 import { CompactLayoutService } from './core/services/compact-layout.service';
 import { BackButtonService } from './core/services/back-button.service';
 import { NotesService } from './core/services/notes.service';
@@ -46,7 +47,7 @@ import { findSampleNotesToGather } from './core/utils/sample-notes.util';
   standalone: true,
   imports: [
     TabsBarComponent, EditorComponent, PaletteComponent, HomeComponent, SettingsComponent, SidebarComponent, ZenSidebarComponent, FormattingBarComponent,
-    BacklinksPanelComponent, ConfirmDialogComponent, ToastStackComponent, SyncScreenComponent, MobileTopBarComponent, MobileTabsComponent,
+    BacklinksPanelComponent, ConfirmDialogComponent, ToastStackComponent, SyncScreenComponent, MobileTopBarComponent, MobileTabsComponent, DrawerSwipeDirective,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -65,11 +66,9 @@ import { findSampleNotesToGather } from './core/utils/sample-notes.util';
       <div class="app-body">
         <!-- Zen mode: the sidebar floats over the page, tucked away on the left edge -->
         @if (compact()) {
-          @if (compactLayout.drawerOpen()) {
-            <div class="drawer-veil" (click)="compactLayout.setDrawer(false)"></div>
-          }
+          <div #veil class="drawer-veil" [class.open]="compactLayout.drawerOpen()" (click)="compactLayout.setDrawer(false)"></div>
           <!-- Always there: it owns the menus and the dialogs of the notes -->
-          <app-sidebar [class.drawer-open]="compactLayout.drawerOpen()" />
+          <app-sidebar [appDrawerSwipe]="veil" [class.drawer-open]="compactLayout.drawerOpen()" />
         } @else if (zenMode()) {
           <app-zen-sidebar />
         } @else if (sidebarVisible()) {
@@ -98,12 +97,12 @@ import { findSampleNotesToGather } from './core/utils/sample-notes.util';
       </div>
       @if (compact()) {
         @if (activeNoteId() === null) {
-          <button type="button" class="new-note-fab" [attr.aria-label]="i18n.t('common.newNote')" (click)="createNote()">
+          <button type="button" class="new-note-fab" animate.leave="fab-leave" [attr.aria-label]="i18n.t('common.newNote')" (click)="createNote()">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
           </button>
         }
         @if (compactLayout.tabsOpen()) {
-          <app-mobile-tabs />
+          <app-mobile-tabs animate.leave="page-leave" />
         }
       }
       <app-palette />
@@ -118,7 +117,7 @@ import { findSampleNotesToGather } from './core/utils/sample-notes.util';
         />
       }
       @if (syncScreenOpen()) {
-        <app-sync-screen />
+        <app-sync-screen animate.leave="page-leave" />
       }
       <app-toast-stack
         [toasts]="toasts.toasts()"

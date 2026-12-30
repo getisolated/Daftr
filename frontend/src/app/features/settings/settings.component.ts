@@ -7,6 +7,7 @@ import { appVersion } from '../../core/services/desktop-api';
 import { Translator } from '../../core/i18n/translate';
 import { PlatformService } from '../../core/services/platform.service';
 import { CapabilitiesService } from '../../core/services/capabilities.service';
+import { ThemeCardsComponent } from './theme-cards.component';
 import { ViewportService } from '../../core/services/viewport.service';
 import { formatAccelerator, isReservedAccelerator, keyEventToAccelerator, physicalKeyOf } from '../../core/utils/accelerator.util';
 import { CheckboxComponent } from '../../shared/ui/checkbox.component';
@@ -22,11 +23,11 @@ import {
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [CheckboxComponent, SelectComponent, DaftrLogotypeComponent, McpSettingsComponent, SyncSettingsComponent, CollectionFolderSettingComponent],
+  imports: [ThemeCardsComponent, CheckboxComponent, SelectComponent, DaftrLogotypeComponent, McpSettingsComponent, SyncSettingsComponent, CollectionFolderSettingComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (isOpen()) {
-      <div class="backdrop" (mousedown)="close()">
+      <div class="backdrop" animate.leave="page-leave" (mousedown)="close()">
         <div class="modal" role="dialog" [attr.aria-label]="i18n.t('settings.modal.title')" (mousedown)="$event.stopPropagation()">
           <div class="header">
             <div class="title-row">
@@ -52,7 +53,7 @@ import {
           </div>
 
           @if (showCategories()) {
-            <div class="categories">
+            <div class="categories" [class.returned]="settingsService.returned()">
               @for (section of sections(); track section.categoryKey) {
                 <button class="category-row" type="button" (click)="openPage(section.categoryKey)">
                   <span class="category-text">
@@ -129,7 +130,11 @@ import {
                         }
                         @case ('select') {
                           <div class="description">{{ descriptionOf(def) }}</div>
-                          <app-select [value]="stringValueOf(def)" [options]="optionsOf(def)" (valueChange)="onSelectChange(def, $event)" />
+                          @if (compact() && isTheme(def)) {
+                            <app-theme-cards [value]="stringValueOf(def)" [options]="optionsOf(def)" (valueChange)="onSelectChange(def, $event)" />
+                          } @else {
+                            <app-select [value]="stringValueOf(def)" [options]="optionsOf(def)" (valueChange)="onSelectChange(def, $event)" />
+                          }
                         }
                         @case ('shortcut') {
                           <div class="description">{{ descriptionOf(def) }}</div>
@@ -186,7 +191,7 @@ import {
   styleUrls: ['./settings.component.scss'],
 })
 export class SettingsComponent {
-  private settingsService = inject(SettingsService);
+  protected readonly settingsService = inject(SettingsService);
   protected readonly i18n = inject(I18nService);
   private readonly platform = inject(PlatformService).platform;
   /** Settings that apply to this platform: the only ones shown, searched and counted. */
@@ -259,6 +264,10 @@ export class SettingsComponent {
     } else {
       this.settingsService.back();
     }
+  }
+
+  protected isTheme(def: SettingDefinition): boolean {
+    return ['theme', 'preferredDarkTheme', 'preferredLightTheme'].includes(def.key);
   }
 
   protected onCategories(): boolean { return this.settingsService.page() === null; }

@@ -14,6 +14,7 @@ export class SettingsService implements OnDestroy {
   private readonly _loaded = signal(false);
   private readonly _openedCategory = signal<string | null>(null);
   private readonly _page = signal<string | null>(null);
+  private readonly _returned = signal(false);
   private readonly unsubscribers: (() => void)[];
 
   readonly settings = this._settings.asReadonly();
@@ -24,6 +25,8 @@ export class SettingsService implements OnDestroy {
   readonly openedCategory = this._openedCategory.asReadonly();
   /** On a phone, the category shown alone; `null` for the list of the categories. */
   readonly page = this._page.asReadonly();
+  /** The list of the categories is shown again after one of them: its transition goes backwards. */
+  readonly returned = this._returned.asReadonly();
   /** Accelerator in effect for every rebindable in-app shortcut, by shortcut id (defaults depend on the platform). */
   readonly appShortcuts = computed(() => resolveAppShortcuts(this._settings().appShortcuts, this.platform));
 
@@ -65,6 +68,7 @@ export class SettingsService implements OnDestroy {
 
   open(): void {
     this._openedCategory.set(null);
+    this._returned.set(false);
     this._page.set(null);
     this._isOpen.set(true);
   }
@@ -86,6 +90,7 @@ export class SettingsService implements OnDestroy {
       this.close();
     } else {
       this._page.set(null);
+      this._returned.set(true);
     }
   }
 

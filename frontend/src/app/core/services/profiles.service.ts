@@ -3,6 +3,7 @@ import { DEFAULT_PROFILE_ID, Profile, ProfileDraft } from '../models/profile.mod
 import { iconMimeType } from '../utils/profile.util';
 import { PendingSavesService } from './pending-saves.service';
 import { ProfilesBridgeService } from './profiles-bridge.service';
+import { ViewportService } from './viewport.service';
 
 /**
  * The profiles: list, icons, switching, settings. Switching reloads the window: every service then starts again on the
@@ -12,6 +13,7 @@ import { ProfilesBridgeService } from './profiles-bridge.service';
 export class ProfilesService {
   private readonly bridge = inject(ProfilesBridgeService);
   private readonly pendingSaves = inject(PendingSavesService);
+  private readonly compact = inject(ViewportService).compact;
 
   private readonly _profiles = signal<Profile[]>([]);
   private readonly _activeId = signal<string>(DEFAULT_PROFILE_ID);
@@ -46,13 +48,22 @@ export class ProfilesService {
   async switchTo(id: string, password: string | null): Promise<void> {
     await this.pendingSaves.flushAll();
     await this.bridge.switchTo(id, password);
+    await this.reloadWindow();
+  }
+
+  /** On a phone the page fades out first; it fades in again once reloaded (`styles/compact.scss`). */
+  private async reloadWindow(): Promise<void> {
+    if (this.compact()) {
+      document.documentElement.classList.add('leaving');
+      await new Promise(resolve => setTimeout(resolve, 180));
+    }
     location.reload();
   }
 
   /** Opens the active profile locked at launch, then reloads the window on its data. */
   async unlock(password: string): Promise<void> {
     await this.bridge.unlock(password);
-    location.reload();
+    await this.reloadWindow();
   }
 
   /** Creates a profile as set in the dialog and switches to it. */
@@ -90,7 +101,7 @@ export class ProfilesService {
     await this.bridge.delete(id, password);
 
     if (wasActive) {
-      location.reload();
+      await this.reloadWindow();
     } else {
       await this.load();
     }

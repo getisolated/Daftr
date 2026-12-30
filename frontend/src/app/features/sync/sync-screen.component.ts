@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, computed, effect, inject, signal, untracked } from '@angular/core';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { CompactLayoutService } from '../../core/services/compact-layout.service';
 import { SyncService } from '../../core/services/sync.service';
 import { SyncDevicesComponent } from './sync-devices.component';
 import { SyncPairingPanelComponent } from './sync-pairing-panel.component';
@@ -22,37 +23,87 @@ import { SyncShareComponent } from './sync-share.component';
     <div class="backdrop" (click)="close()"></div>
     <div class="dialog" role="dialog" aria-modal="true" [attr.aria-label]="i18n.t('sync.screen.title')">
       <header class="header">
-        <h2 class="title">{{ i18n.t('sync.screen.title') }}</h2>
+        @if (compact()) {
+          <button class="back-btn" type="button" [attr.aria-label]="i18n.t('workspace.mobile.back')" (click)="back()">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+        }
+        <h2 class="title">{{ i18n.t(pairingPage() ? 'sync.screen.pair' : 'sync.screen.title') }}</h2>
         @if (indicator(); as shown) {
           <span class="status" [title]="shown.reason ?? ''">
             <span class="dot" [class]="shown.tone"></span>
             {{ shown.label }}
           </span>
         }
-        <button class="close" type="button" [attr.aria-label]="i18n.t('sync.screen.close')" [title]="i18n.t('sync.screen.close')" (click)="close()">✕</button>
+        @if (!compact()) {
+          <button class="close" type="button" [attr.aria-label]="i18n.t('sync.screen.close')" [title]="i18n.t('sync.screen.close')" (click)="close()">✕</button>
+        }
       </header>
       <div class="columns">
-        <div class="left">
+        @if (!pairingPage()) {
+        <div class="left" [class.returned]="returned()">
           <app-sync-share />
           <section class="devices">
             <h3 class="section">{{ i18n.t('sync.screen.devices') }}</h3>
             <app-sync-devices />
           </section>
+          @if (compact()) {
+            <button class="btn link-device" type="button" (click)="openPairing()">{{ i18n.t('sync.screen.pair') }}</button>
+          }
         </div>
-        <aside class="right">
-          <app-sync-pairing-panel />
-        </aside>
+        }
+        @if (!compact() || pairingPage()) {
+          <aside class="right">
+            <app-sync-pairing-panel />
+          </aside>
+        }
       </div>
     </div>
   `,
   styleUrls: ['../profiles/profile-dialog.scss', './sync-screen-ui.scss', './sync-screen.component.scss'],
 })
-export class SyncScreenComponent {
+export class SyncScreenComponent implements OnDestroy {
   protected readonly i18n = inject(I18nService);
   private readonly sync = inject(SyncService);
+  private readonly layout = inject(CompactLayoutService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly indicator = this.sync.indicator;
+
+  protected readonly compact = this.layout.compact;
+  /** On a phone "Link a device" is a page of its own: the pairing mode only opens there. */
+  protected readonly pairingPage = computed(() => this.compact() && this.layout.pairingOpen());
+  protected readonly returned = signal(false);
+  private readonly deviceCount = computed(() => this.sync.trustedDevices().length);
+
+  constructor() {
+    // Once linked, back to the devices: the new one is there
+    let known = this.deviceCount();
+    effect(() => {
+      const count = this.deviceCount();
+      if (count > known) {
+        untracked(() => this.layout.setPairing(false));
+      }
+      known = count;
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.layout.setPairing(false);
+  }
+
+  protected openPairing(): void {
+    this.returned.set(true);
+    this.layout.setPairing(true);
+  }
+
+  protected back(): void {
+    if (this.pairingPage()) {
+      this.layout.setPairing(false);
+    } else {
+      this.close();
+    }
+  }
 
   protected close(): void {
     this.sync.closeScreen();
@@ -61,7 +112,7 @@ export class SyncScreenComponent {
   /** A confirmation opened over the screen (removing a device) takes the key: it closes alone. */
   protected onEscape(): void {
     if (!this.host.nativeElement.querySelector('app-confirm-dialog')) {
-      this.close();
+      this.back();
     }
   }
 }

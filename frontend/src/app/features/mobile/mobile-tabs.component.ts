@@ -6,6 +6,7 @@ import { NotesService } from '../../core/services/notes.service';
 import { TabsService } from '../../core/services/tabs.service';
 import { previewLines } from '../../core/utils/mobile.util';
 import { noteDisplayTitle } from '../../core/utils/note-title.util';
+import { SwipeAwayDirective } from '../../shared/ui/swipe-away.directive';
 
 const PREVIEW_LINE_COUNT = 6;
 
@@ -13,6 +14,7 @@ const PREVIEW_LINE_COUNT = 6;
 @Component({
   selector: 'app-mobile-tabs',
   standalone: true,
+  imports: [SwipeAwayDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header>
@@ -27,7 +29,7 @@ const PREVIEW_LINE_COUNT = 6;
         <span>{{ i18n.t('workspace.tabs.home') }}</span>
       </button>
       @for (card of cards(); track card.noteId; let i = $index) {
-        <div class="card" [class.active]="tabs.activeNoteId() === card.noteId">
+        <div class="card" appSwipeAway animate.leave="card-leave" (swipedAway)="close(card.noteId)" [class.active]="tabs.activeNoteId() === card.noteId">
           <button type="button" class="open" (click)="tabs.setActiveIndex(i)">
             <span class="card-title">{{ card.title }}</span>
             <span class="card-preview">
@@ -89,6 +91,14 @@ export class MobileTabsComponent {
       };
     });
   });
+
+  /** By note: other tabs may have closed while the card was sliding away. */
+  protected close(noteId: number): void {
+    const index = this.tabs.tabs().findIndex(tab => tab.noteId === noteId);
+    if (index >= 0) {
+      this.tabs.closeTab(index);
+    }
+  }
 
   protected goHome(): void {
     this.tabs.goHome();

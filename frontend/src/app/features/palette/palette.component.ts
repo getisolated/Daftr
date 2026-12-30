@@ -26,7 +26,7 @@ import { buildThemePickerItems } from '../../core/utils/theme.util';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (isOpen()) {
-      <div class="palette-backdrop" (click)="close()">
+      <div class="palette-backdrop" animate.leave="page-leave" (click)="close()">
         <div class="palette-panel" (click)="$event.stopPropagation()" (keydown)="onKeydown($event)">
           <div class="palette-input-wrap">
             @if (compact()) {

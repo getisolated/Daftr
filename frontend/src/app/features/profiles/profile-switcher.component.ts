@@ -4,6 +4,7 @@ import { Profile, ProfileSwitcherDialog } from '../../core/models/profile.model'
 import { ProfileTransferService } from '../../core/services/profile-transfer.service';
 import { CollectionSyncService } from '../../core/services/collection-sync.service';
 import { ProfilesService } from '../../core/services/profiles.service';
+import { ViewportService } from '../../core/services/viewport.service';
 import { SyncService } from '../../core/services/sync.service';
 import { HoverIntent, MenuPosition, profileMenuPosition } from '../../core/utils/profile-menu.util';
 import { profileDisplayName, profileErrorMessage } from '../../core/utils/profile.util';
@@ -41,6 +42,7 @@ export class ProfileSwitcherComponent implements OnDestroy {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
 
+  protected readonly compact = inject(ViewportService).compact;
   protected readonly menuWidth = MENU_WIDTH;
   protected readonly menuPosition = signal<MenuPosition | null>(null);
   protected readonly focusMenu = signal(false);

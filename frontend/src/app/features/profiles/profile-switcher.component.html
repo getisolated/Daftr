@@ -22,7 +22,11 @@
 </button>
 
 @if (menuPosition(); as position) {
+  @if (compact()) {
+    <div class="sheet-veil" animate.leave="veil-leave" (click)="closeMenu(false)"></div>
+  }
   <app-profile-menu
+    animate.leave="sheet-leave"
     [style.left.px]="position.left"
     [style.bottom.px]="position.bottom"
     [style.--profile-menu-width.px]="menuWidth"
@@ -39,6 +43,7 @@
 @if (dialog(); as current) {
   @if (current.kind === 'settings') {
     <app-profile-settings-dialog
+      animate.leave="page-leave"
       [profile]="current.profile"
       [currentIconUrl]="current.profile ? profiles.iconUrl(current.profile.id) : null"
       (deleteRequested)="current.profile && onRemove(current.profile)"
@@ -46,6 +51,7 @@
     />
   } @else if (current.kind === 'password') {
     <app-password-prompt
+      animate.leave="dialog-leave"
       [title]="current.purpose === 'switch' ? i18n.t('profiles.prompt.title', { name: label(current.profile) }) : i18n.t('profiles.delete.title', { name: label(current.profile) })"
       [message]="current.purpose === 'switch' ? i18n.t('profiles.prompt.message') : deleteMessage(current.profile, 'profiles.delete.protectedMessage')"
       [confirmLabel]="current.purpose === 'switch' ? i18n.t('profiles.prompt.open') : i18n.t('profiles.delete.confirm')"
@@ -57,6 +63,7 @@
     />
   } @else {
     <app-confirm-dialog
+      animate.leave="dialog-leave"
       [title]="i18n.t('profiles.delete.title', { name: label(current.profile) })"
       [message]="deleteMessage(current.profile, 'profiles.delete.message')"
       [actions]="deleteActions()"
@@ -67,6 +74,7 @@
 
 @if (!dialog() && dialogError(); as message) {
   <app-confirm-dialog
+    animate.leave="dialog-leave"
     [title]="activeName()"
     [message]="message"
     [actions]="[]"
@@ -77,6 +85,7 @@
 
 @if (transfer.failure(); as message) {
   <app-confirm-dialog
+    animate.leave="dialog-leave"
     [title]="i18n.t('profiles.transfer.failedTitle')"
     [message]="message"
     [actions]="[]"
