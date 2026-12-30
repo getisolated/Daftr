@@ -1,6 +1,6 @@
 # Daftr mobile : conception et plan
 
-- **Statut** : En revue (principe validé le 2026-12-30, points restants au §10)
+- **Statut** : Validé le 2026-12-30
 - **Date** : 2026-12-30
 - **Branche** : `NF/feat/mobile-261230`, depuis `main` (v1.7.1)
 - **Existant repris** : aucune conception mobile n'existait. Le client mobile était prévu par la synchronisation LAN ([conception-lan.md](../sync/conception-lan.md), [plan.md](../sync/plan.md)) : QR code d'appairage au format figé, SPAKE2 documenté dans [pake.rs](../../src-tauri/crates/adapter-sync/src/pake.rs).
@@ -33,6 +33,8 @@ Consulter, écrire et synchroniser ses notes depuis un téléphone Android, avec
 | 12 | Synchronisation cloud en données mobiles activée par défaut, désactivable | Hors du Wi-Fi, le téléphone ne recevrait rien | Désactivée par défaut | Retenue |
 | 13 | L'appui long ouvre le menu, avec « Sélectionner » en premier | Toutes les actions restent accessibles en un geste | Passer directement en sélection multiple | Retenue |
 | 14 | Les maquettes fixent l'apparence, jamais les données ni la logique | Ce sont de simples maquettes ; ce plan et la conception cloud décident du comportement | Maquettes comme spécification | Retenue |
+| 15 | Invitation par lien à usage unique, sans boîte « Invitations » | Pas de comptes ni d'annuaire à gérer ; fonctionne avec quelqu'un d'un autre serveur | Nom d'utilisateur | Retenue |
+| 16 | Clé de récupération réaffichable à la demande, après le mot de passe maître si le profil en a un | Le QR code de configuration la contient déjà (#11) | Affichée une seule fois | Retenue |
 
 ## 3. Écarts à combler
 
@@ -196,12 +198,12 @@ Fichier « Daftr mobile - maquette.html » (37 écrans, clair et sombre), hors d
 
 | Écran | Maquette | Comportement retenu |
 |---|---|---|
-| 34 | Invitation par nom d'utilisateur | Lien d'invitation à usage unique, avec le droit choisi : il n'y a ni compte ni annuaire. À confirmer (§10) |
-| 4, 30, 37 | Boîte « Invitations » avec un compteur | Sans objet avec des liens : l'invitation s'ouvre par son lien (35). À confirmer (§10) |
+| 34 | Invitation par nom d'utilisateur | Lien d'invitation à usage unique, avec le droit choisi : il n'y a ni compte ni annuaire (#15) |
+| 4, 30, 37 | Boîte « Invitations » avec un compteur | Sans objet avec des liens : l'invitation s'ouvre par son lien (35) (#15) |
 | 35 | Invitation à une note seulement | Variante pour une collection : « disponible sur ordinateur », sans « Accepter » |
 | 29 | Données mobiles désactivées | Activées par défaut (#12) |
 | 29 | Ni clé de récupération, ni désactivation | Champ « Clé de récupération » pour un appareil supplémentaire ; « Désactiver le cloud » |
-| 33 | Clé « plus jamais affichée » | Contredit le QR code de configuration, qui la contient (#11) : texte à revoir avec la conception cloud |
+| 33 | Clé « plus jamais affichée » | Réaffichable depuis les réglages cloud (#16) : texte à adapter |
 | 11 | Pas de « Sélectionner » ni de « Transférer vers un profil » | « Sélectionner » en premier (#13), « Transférer vers un profil » sous « Déplacer vers… » |
 | 32 | Mêmes manques pour un dossier | Mêmes ajouts |
 | 26 | Message de pare-feu, propre à Windows | « Connectez-vous au Wi-Fi » ou « Autorisez l'accès au réseau local » |
@@ -217,8 +219,7 @@ Les paramètres (16, 17) sont en cours de refonte sur `NF/feat/settings-panel-26
 
 ## 10. Points restants
 
-- [ ] Inviter par lien (conception cloud) ou par nom d'utilisateur (maquettes) ? La seconde option demande un annuaire de comptes sur chaque serveur et ne permet pas d'inviter quelqu'un d'un autre serveur.
-- [ ] Clé de récupération : réaffichable, ou contenue seulement dans le QR code affiché à la demande ? À trancher dans la conception cloud.
+Aucune décision en attente. Le lot 0 attend l'outillage du poste (§8).
 
 ## 11. Sources
 
