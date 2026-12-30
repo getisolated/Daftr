@@ -34,6 +34,7 @@ export const APP_SHORTCUTS: AppShortcutDefinition[] = [
   // The + key: recorded as `=`, its unshifted character. Its other forms (Shift, numeric keypad) are bound in AppComponent
   { id: 'layout.zoomIn', labelKey: 'settings.shortcut.layout.zoomIn', defaultAccelerator: 'CommandOrControl+=' },
   { id: 'layout.zoomOut', labelKey: 'settings.shortcut.layout.zoomOut', defaultAccelerator: 'CommandOrControl+-' },
+  { id: 'layout.zoomReset', labelKey: 'settings.shortcut.layout.zoomReset', defaultAccelerator: 'CommandOrControl+0' },
   { id: 'formattingBar.toggle', labelKey: 'settings.shortcut.formattingBar.toggle', defaultAccelerator: 'Alt+T' },
   { id: 'sidebar.toggle', labelKey: 'settings.shortcut.sidebar.toggle', defaultAccelerator: 'CommandOrControl+Shift+E' },
   { id: 'tab.close', labelKey: 'settings.shortcut.tab.close', defaultAccelerator: 'CommandOrControl+W' },

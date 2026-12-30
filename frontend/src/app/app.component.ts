@@ -36,6 +36,7 @@ import { QUICK_NOTES_TAB_ID } from './core/models/note.model';
 import { I18nService } from './core/i18n/i18n.service';
 import { SAMPLE_NOTES, SAMPLE_NOTES_FR, getSampleNotes } from './core/data/sample-notes';
 import { findSampleNotesToGather } from './core/utils/sample-notes.util';
+import { DEFAULT_SETTINGS } from './core/models/settings.model';
 import { nextZoomPercent } from './core/utils/zoom.util';
 
 @Component({
@@ -336,9 +337,12 @@ export class AppComponent implements OnInit, OnDestroy {
     bind('layout.zen', () => this.layoutService.toggleZenMode());
     bind('layout.zoomIn', () => this.zoom('in'));
     bind('layout.zoomOut', () => this.zoom('out'));
+    bind('layout.zoomReset', () => this.setZoom(DEFAULT_SETTINGS.zoomPercent));
     // Ctrl and the + character, wherever it is: with Shift (AZERTY, QWERTY), alone (QWERTZ) or on the numeric keypad
     reg({ key: '+', ctrl: true, handler: () => this.zoom('in') });
     reg({ key: '+', ctrl: true, shift: true, handler: () => this.zoom('in') });
+    // The 0 of the numeric keypad
+    reg({ key: '0', ctrl: true, handler: () => this.setZoom(DEFAULT_SETTINGS.zoomPercent) });
     bind('editor.wordWrap', () => {
       void this.settingsService.update({ wordWrap: !this.settingsService.settings().wordWrap });
     });
@@ -367,11 +371,12 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   private zoom(direction: 'in' | 'out'): void {
-    const current = this.settingsService.settings().zoomPercent;
-    const next = nextZoomPercent(current, direction);
+    this.setZoom(nextZoomPercent(this.settingsService.settings().zoomPercent, direction));
+  }
 
-    if (next !== current) {
-      void this.settingsService.update({ zoomPercent: next });
+  private setZoom(zoomPercent: number): void {
+    if (zoomPercent !== this.settingsService.settings().zoomPercent) {
+      void this.settingsService.update({ zoomPercent });
     }
   }
 

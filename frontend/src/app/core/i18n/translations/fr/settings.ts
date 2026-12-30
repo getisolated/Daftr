@@ -127,6 +127,7 @@ export const FR_SETTINGS: Record<keyof typeof EN_SETTINGS, string> = {
   'settings.shortcut.layout.zen': 'Basculer le mode zen',
   'settings.shortcut.layout.zoomIn': 'Zoom avant',
   'settings.shortcut.layout.zoomOut': 'Zoom arrière',
+  'settings.shortcut.layout.zoomReset': 'Réinitialiser le zoom',
   'settings.shortcut.editor.wordWrap': 'Basculer le retour à la ligne',
   'settings.shortcut.theme.select': 'Thème de couleurs',
   'settings.shortcut.formattingBar.toggle': 'Afficher / masquer la barre de mise en forme',

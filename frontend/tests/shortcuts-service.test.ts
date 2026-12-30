@@ -97,6 +97,15 @@ describe('ShortcutsService', () => {
       expect(calls).toEqual([]);
     });
 
+    it('resets the zoom with Ctrl+0, on QWERTY, AZERTY (à) and the numeric keypad', () => {
+      bindAll(['layout.zoomReset']);
+      service.register({ key: '0', ctrl: true, handler: () => calls.push('layout.zoomReset') });
+      press('Digit0', '0', { ctrlKey: true });
+      press('Digit0', 'à', { ctrlKey: true });
+      press('Numpad0', '0', { ctrlKey: true });
+      expect(calls).toEqual(Array(3).fill('layout.zoomReset'));
+    });
+
     it('runs chords with Ctrl', () => {
       press('KeyK', 'k', { ctrlKey: true });
       press('KeyT', 't', { ctrlKey: true });

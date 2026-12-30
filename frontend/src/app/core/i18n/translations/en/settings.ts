@@ -125,6 +125,7 @@ export const EN_SETTINGS = {
   'settings.shortcut.layout.zen': 'Toggle Zen Mode',
   'settings.shortcut.layout.zoomIn': 'Zoom In',
   'settings.shortcut.layout.zoomOut': 'Zoom Out',
+  'settings.shortcut.layout.zoomReset': 'Reset Zoom',
   'settings.shortcut.editor.wordWrap': 'Toggle Line Wrap',
   'settings.shortcut.theme.select': 'Color Theme',
   'settings.shortcut.formattingBar.toggle': 'Toggle Formatting Bar',

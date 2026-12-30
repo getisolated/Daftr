@@ -110,6 +110,7 @@ Every shortcut below is a default and can be rebound in **Settings → Keyboard 
 | `Alt+W`                              | `⌥W`                         | Toggle wide mode |
 | `Ctrl+K` `Z` (chord)                 | `⌘K` `Z` (chord)             | Toggle zen mode |
 | `Ctrl++` / `Ctrl+-`                  | `⌘+` / `⌘-`                  | Zoom in / out (text size) |
+| `Ctrl+0`                             | `⌘0`                         | Reset the zoom to 100 % |
 | `Ctrl+K` `Ctrl+T` (chord)            | `⌘K` `⌘T` (chord)            | Theme picker (live preview) |
 | `Ctrl+,`                             | `⌘,`                         | Settings |
 | `Ctrl+Alt+Q` (global, configurable)  | `⌥⌘Q` (global, configurable) | Toggle the quick-note overlay |
