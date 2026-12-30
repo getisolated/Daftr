@@ -6,6 +6,8 @@ import { DEFAULT_SETTINGS, SettingsPatch } from '../../core/models/settings.mode
 import { appVersion } from '../../core/services/desktop-api';
 import { Translator } from '../../core/i18n/translate';
 import { PlatformService } from '../../core/services/platform.service';
+import { CapabilitiesService } from '../../core/services/capabilities.service';
+import { ViewportService } from '../../core/services/viewport.service';
 import { formatAccelerator, isReservedAccelerator, keyEventToAccelerator, physicalKeyOf } from '../../core/utils/accelerator.util';
 import { CheckboxComponent } from '../../shared/ui/checkbox.component';
 import { SelectComponent } from '../../shared/ui/select.component';
@@ -14,7 +16,7 @@ import { McpSettingsComponent } from './mcp-settings.component';
 import { CollectionFolderSettingComponent } from '../sync/collection-folder-setting.component';
 import { SyncSettingsComponent } from '../sync/sync-settings.component';
 import {
-  SETTING_DEFINITIONS, SettingDefinition, definitionsForPlatform, filterSettings, groupByCategory, settingDescription, settingOptions, settingTitle,
+  SETTING_DEFINITIONS, SettingDefinition, SettingsSection, definitionsForDevice, definitionsForPlatform, filterSettings, groupByCategory, settingDescription, settingOptions, settingTitle,
 } from './settings-definitions';
 
 @Component({
@@ -28,10 +30,15 @@ import {
         <div class="modal" role="dialog" [attr.aria-label]="i18n.t('settings.modal.title')" (mousedown)="$event.stopPropagation()">
           <div class="header">
             <div class="title-row">
-              <span class="title">{{ i18n.t('settings.modal.title') }}</span>
+              @if (compact()) {
+                <button class="back-btn" type="button" (click)="back()" [attr.aria-label]="i18n.t('workspace.mobile.back')">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+              }
+              <span class="title">{{ pageTitle() ?? i18n.t('settings.modal.title') }}</span>
               <button class="icon-btn" (click)="close()" [title]="i18n.t('settings.modal.close')">✕</button>
             </div>
-            <div class="search">
+            <div class="search" [class.hidden]="compact() && !onCategories()">
               <input
                 #search
                 type="text"
@@ -44,6 +51,22 @@ import {
             </div>
           </div>
 
+          @if (showCategories()) {
+            <div class="categories">
+              @for (section of sections(); track section.categoryKey) {
+                <button class="category-row" type="button" (click)="openPage(section.categoryKey)">
+                  <span class="category-text">
+                    <span class="category-name">{{ section.category }}</span>
+                    <span class="category-summary">{{ summaryOf(section) }}</span>
+                  </span>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>
+                </button>
+              }
+              @if (version(); as version) {
+                <p class="categories-version">Daftr {{ version }}</p>
+              }
+            </div>
+          } @else {
           <div class="body">
             <nav class="toc">
               <div class="toc-items">
@@ -64,7 +87,7 @@ import {
             </nav>
 
             <div class="list" #list (scroll)="onListScroll()">
-              @for (section of sections(); track section.categoryKey) {
+              @for (section of shownSections(); track section.categoryKey) {
                 <section [attr.data-category]="section.categoryKey">
                   <h2>{{ section.category }}</h2>
                   @for (def of section.settings; track def.key) {
@@ -155,6 +178,7 @@ import {
               }
             </div>
           </div>
+          }
         </div>
       </div>
     }
@@ -166,7 +190,10 @@ export class SettingsComponent {
   protected readonly i18n = inject(I18nService);
   private readonly platform = inject(PlatformService).platform;
   /** Settings that apply to this platform: the only ones shown, searched and counted. */
-  private readonly definitions = definitionsForPlatform(SETTING_DEFINITIONS, this.platform);
+  private readonly can = inject(CapabilitiesService).can;
+  protected readonly compact = inject(ViewportService).compact;
+  private readonly definitions = computed(() =>
+    definitionsForDevice(definitionsForPlatform(SETTING_DEFINITIONS, this.platform), this.can, this.compact()));
 
   @ViewChild('search') searchRef?: ElementRef<HTMLInputElement>;
   @ViewChild('list') listRef?: ElementRef<HTMLElement>;
@@ -181,7 +208,18 @@ export class SettingsComponent {
   readonly version = signal<string | null>(null);
   /** Translator that also fills `{shortcut}` with the platform's send shortcut (descriptions such as enterToSend). */
   private readonly tx: Translator = (key, params) => this.i18n.t(key, { shortcut: formatAccelerator('CommandOrControl+Return', this.platform), ...params });
-  readonly sections = computed(() => groupByCategory(filterSettings(this.definitions, this.query(), this.tx), this.i18n.t));
+  readonly sections = computed(() => groupByCategory(filterSettings(this.definitions(), this.query(), this.tx), this.i18n.t));
+  /** A phone lists the categories, then shows one of them; a search shows every match at once. */
+  protected readonly showCategories = computed(() => this.compact() && this.settingsService.page() === null && !this.query().trim());
+  protected readonly shownSections = computed(() => {
+    const page = this.settingsService.page();
+    return !this.compact() || page === null ? this.sections() : this.sections().filter(section => section.categoryKey === page);
+  });
+  /** Category shown alone on a phone: its name is the title of the page. */
+  protected readonly pageTitle = computed(() => {
+    const [section] = this.shownSections();
+    return this.compact() && this.settingsService.page() !== null && section ? section.category : null;
+  });
   private readonly scrolledCategory = signal<string | null>(null);
   // Falls back to the first visible section when the scrolled one has been filtered out
   readonly activeCategory = computed(() => {
@@ -205,6 +243,8 @@ export class SettingsComponent {
       this.shortcutError.set(null);
       const category = untracked(() => this.settingsService.openedCategory());
       setTimeout(() => {
+        // On a phone the keyboard would hide the categories
+        if (this.compact()) return;
         this.searchRef?.nativeElement.focus();
         if (category) this.scrollToCategory(category, 'auto');
       });
@@ -212,6 +252,22 @@ export class SettingsComponent {
   }
 
   close(): void { this.settingsService.close(); }
+
+  protected back(): void {
+    if (this.query()) {
+      this.query.set('');
+    } else {
+      this.settingsService.back();
+    }
+  }
+
+  protected onCategories(): boolean { return this.settingsService.page() === null; }
+
+  protected openPage(category: string): void { this.settingsService.openPage(category); }
+
+  protected summaryOf(section: SettingsSection): string {
+    return section.settings.map(def => this.titleOf(def)).join(', ');
+  }
 
   valueOf(def: SettingDefinition): unknown {
     return (this.settings() as unknown as Record<string, unknown>)[def.key];

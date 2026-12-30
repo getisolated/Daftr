@@ -2,6 +2,7 @@ import {
   Component, Input, Output, EventEmitter, HostListener,
   ChangeDetectionStrategy, signal, ElementRef, inject, OnInit, OnDestroy
 } from '@angular/core';
+import { ViewportService } from '../../core/services/viewport.service';
 
 
 export interface ContextMenuItem {
@@ -20,7 +21,21 @@ export interface ContextMenuDivider {
 
 export type ContextMenuEntry = ContextMenuItem | ContextMenuDivider;
 
-export function isDivider(entry: ContextMenuEntry): entry is ContextMenuDivider {
+/** Title of the entries of a submenu, once spread in the sheet of a phone. */
+interface ContextMenuGroup {
+  group: string;
+}
+
+function isGroup(entry: ContextMenuEntry | ContextMenuGroup): entry is ContextMenuGroup {
+  return 'group' in entry;
+}
+
+/** The sheet has no room beside it for a submenu: its entries follow their title. */
+function spreadSubmenus(items: ContextMenuEntry[]): (ContextMenuEntry | ContextMenuGroup)[] {
+  return items.flatMap<ContextMenuEntry | ContextMenuGroup>(entry => isDivider(entry) || !entry.children?.length ? [entry] : [{ group: entry.label }, ...entry.children]);
+}
+
+export function isDivider(entry: ContextMenuEntry | ContextMenuGroup): entry is ContextMenuDivider {
   return 'divider' in entry;
 }
 
@@ -41,9 +56,14 @@ export function isDivider(entry: ContextMenuEntry): entry is ContextMenuDivider 
       [style.top.px]="posY()"
       role="menu"
     >
-      @for (entry of items; track $index) {
+      @if (compact() && heading) {
+        <div class="ctx-heading">{{ heading }}</div>
+      }
+      @for (entry of shownItems(); track $index) {
         @if (isDivider(entry)) {
           <div class="ctx-divider"></div>
+        } @else if (isGroup(entry)) {
+          <div class="ctx-group">{{ entry.group }}</div>
         } @else {
           <button
             class="ctx-item"
@@ -106,12 +126,15 @@ export function isDivider(entry: ContextMenuEntry): entry is ContextMenuDivider 
 })
 export class ContextMenuComponent implements OnInit, OnDestroy {
   @Input() items: ContextMenuEntry[] = [];
+  /** What the menu is about, shown on a phone only. */
+  @Input() heading: string | null = null;
   @Input() x = 0;
   @Input() y = 0;
   @Output() closed = new EventEmitter<void>();
   @Output() action = new EventEmitter<string>();
 
   private el = inject(ElementRef);
+  protected readonly compact = inject(ViewportService).compact;
   private submenuTimeout: ReturnType<typeof setTimeout> | null = null;
 
   readonly posX = signal(0);
@@ -119,6 +142,11 @@ export class ContextMenuComponent implements OnInit, OnDestroy {
   readonly activeSubmenu = signal<number | null>(null);
 
   readonly isDivider = isDivider;
+  protected readonly isGroup = isGroup;
+
+  protected shownItems(): (ContextMenuEntry | ContextMenuGroup)[] {
+    return this.compact() ? spreadSubmenus(this.items) : this.items;
+  }
 
   ngOnInit(): void {
     // Clamp position so menu stays within viewport

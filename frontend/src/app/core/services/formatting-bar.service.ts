@@ -4,6 +4,7 @@ import { EditorView } from '@codemirror/view';
 import { FormatId } from '../models/formatting-bar.model';
 import { detectActiveFormats } from '../../shared/codemirror/formatting-commands';
 import { SettingsService } from './settings.service';
+import { ViewportService } from './viewport.service';
 
 function sameFormats(a: ReadonlySet<FormatId>, b: ReadonlySet<FormatId>): boolean {
   return a.size === b.size && [...a].every(id => b.has(id));
@@ -13,6 +14,7 @@ function sameFormats(a: ReadonlySet<FormatId>, b: ReadonlySet<FormatId>): boolea
 @Injectable({ providedIn: 'root' })
 export class FormattingBarService {
   private readonly settingsService = inject(SettingsService);
+  private readonly compact = inject(ViewportService).compact;
   private readonly _view = signal<EditorView | null>(null);
   private readonly _readOnly = signal(false);
   private readonly _activeFormats = signal<ReadonlySet<FormatId>>(new Set(), { equal: sameFormats });
@@ -20,9 +22,10 @@ export class FormattingBarService {
 
   /** false: the user does not want the bar at all. */
   readonly visible = computed(() => this.settingsService.settings().formattingBarEnabled);
-  readonly mode = computed(() => this.settingsService.settings().formattingBarMode);
-  readonly style = computed(() => this.settingsService.settings().formattingBarStyle);
-  readonly position = computed(() => this.settingsService.settings().formattingBarPosition);
+  readonly mode = computed(() => (this.compact() ? 'full' : this.settingsService.settings().formattingBarMode));
+  readonly style = computed(() => (this.compact() ? 'pinned' : this.settingsService.settings().formattingBarStyle));
+  /** On a phone, always above the keyboard. */
+  readonly position = computed(() => (this.compact() ? 'bottom' : this.settingsService.settings().formattingBarPosition));
 
   readonly activeFormats = this._activeFormats.asReadonly();
   /** The note is shown rendered only (no source): there is nothing to format, the bar is hidden. */

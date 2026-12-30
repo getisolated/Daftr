@@ -66,6 +66,8 @@ export const EN_EDITOR = {
   'editor.breadcrumbs.label': 'Path of the note',
 
   // Formatting bar
+  'editor.formatBar.undo': 'Undo',
+  'editor.formatBar.redo': 'Redo',
   'editor.formatBar.label': 'Formatting',
   'editor.formatBar.style': 'Style',
   'editor.formatBar.group.text': 'Text',

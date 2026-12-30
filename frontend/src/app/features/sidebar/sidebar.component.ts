@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import {
   DropPlacement,
@@ -23,6 +23,9 @@ import { TabsService } from '../../core/services/tabs.service';
 import { UpdateService } from '../../core/services/update.service';
 import { CollectionsService } from '../../core/services/collections.service';
 import { PlatformService } from '../../core/services/platform.service';
+import { CapabilitiesService } from '../../core/services/capabilities.service';
+import { CompactLayoutService } from '../../core/services/compact-layout.service';
+import { ViewportService } from '../../core/services/viewport.service';
 import { NoteExportService } from '../../core/services/note-export.service';
 import { ProfileTransferService } from '../../core/services/profile-transfer.service';
 import { ProfilesService } from '../../core/services/profiles.service';
@@ -59,6 +62,7 @@ const ICON_NEW_NOTE = 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8
 const ICON_NEW_FOLDER = 'M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2zM12 11v6M9 14h6';
 const ICON_RENAME = 'M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4z';
 const ICON_DELETE = 'M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2';
+const ICON_SELECT = 'M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11';
 const ICON_MOVE = 'M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2zM12 10l3 3-3 3M8 13h7';
 const ICON_COLOR = 'M12 2a10 10 0 1 0 0 20 2 2 0 0 0 1.5-3.3 2 2 0 0 1 1.5-3.3H17a5 5 0 0 0 5-5C22 5.9 17.5 2 12 2zM7.5 11.5h.01M10.5 7.5h.01M15.5 8.5h.01';
 const ICON_EMPTY = 'M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2zM9.5 11.5l5 5M14.5 11.5l-5 5';
@@ -93,6 +97,10 @@ export class SidebarComponent {
   protected readonly i18n = inject(I18nService);
   private readonly platform = inject(PlatformService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly can = inject(CapabilitiesService).can;
+  private readonly layout = inject(CompactLayoutService);
+  /** A long press opens the menu of a row: a native drag would start instead. */
+  protected readonly draggable = !inject(ViewportService).mobile;
 
   /** Delete key label of the context menus: `⌘⌫` on macOS (Finder), `Del` elsewhere. */
   protected readonly deleteShortcut = this.platform.isMac ? formatAccelerator('CommandOrControl+Backspace', this.platform.platform) : 'Del';
@@ -162,7 +170,9 @@ export class SidebarComponent {
   protected readonly selection = signal<ReadonlySet<string>>(new Set());
   /** Start of a Shift+click range. */
   private anchorKey: string | null = null;
-  protected readonly multiSelection = computed(() => this.selection().size > 1);
+  protected readonly multiSelection = computed(() => this.selection().size > 1 || this.selecting());
+  /** Selection started from the menu of a row, on a phone: a tap then adds or removes a row, until it is left. */
+  protected readonly selecting = signal(false);
   /** Every row in display order: a Shift+click range follows what is shown. */
   private readonly visibleKeys = computed(() => [
     ...this.rows().map(row => this.rowKey(row)),
@@ -252,6 +262,44 @@ export class SidebarComponent {
     };
   });
 
+  /** What the menu is about: the title of its sheet on a phone. */
+  protected readonly menuHeading = computed(() => {
+    const menu = this.ctxMenu();
+
+    if (!menu?.target || menu.targets.length > 1) {
+      return null;
+    }
+    if (menu.target.kind === 'folder') {
+      const folder = this.foldersService.getById(menu.target.id);
+      return folder ? this.folderLabel(folder) : null;
+    }
+    return this.treeNotes().find(note => note.id === menu.target?.id)?.title ?? null;
+  });
+
+  constructor() {
+    // The selection does not outlive the drawer
+    effect(() => {
+      if (!this.layout.drawerOpen() && untracked(this.selecting)) {
+        this.clearSelection();
+      }
+    });
+
+    // The actions of a note asked from elsewhere (top bar, home page of a phone): same menu, same dialogs
+    effect(() => {
+      const request = this.layout.noteMenu();
+
+      if (request) {
+        untracked(() => {
+          this.layout.requestNoteMenu(null);
+          const note = this.treeNotes().find(candidate => candidate.id === request.noteId);
+          if (note) {
+            this.openNoteMenu(request.x, request.y, note);
+          }
+        });
+      }
+    });
+  }
+
   // ── Toolbar ────────────────────────────────────────────────────────────────
 
   protected folderLabel(folder: Folder): string {
@@ -321,6 +369,7 @@ export class SidebarComponent {
     this.collections.select(null);
     this.state.selectFolder(null);
     this.tabs.goHome();
+    this.layout.setDrawer(false);
   }
 
   protected onFolderClick(node: FolderTreeNode, event?: MouseEvent): void {
@@ -353,6 +402,16 @@ export class SidebarComponent {
    * that (the row must then not open). A plain click selects the row alone.
    */
   private extendSelection(event: MouseEvent, key: string): boolean {
+    if (this.selecting()) {
+      const next = new Set(this.selection());
+      if (!next.delete(key)) {
+        next.add(key);
+      }
+      this.selection.set(next);
+      this.selecting.set(next.size > 0);
+      return true;
+    }
+
     if (event.ctrlKey || event.metaKey) {
       const next = new Set(this.selection());
 
@@ -397,6 +456,7 @@ export class SidebarComponent {
 
   protected clearSelection(): void {
     this.selection.set(new Set());
+    this.selecting.set(false);
     this.anchorKey = null;
   }
 
@@ -434,6 +494,7 @@ export class SidebarComponent {
   protected selectTag(tag: string | null): void {
     this.state.setActiveTag(tag);
     this.tabs.goHome();
+    this.layout.setDrawer(false);
   }
 
   protected isExpanded(folderId: number): boolean {
@@ -486,11 +547,12 @@ export class SidebarComponent {
 
     const t = this.i18n.t;
     const items: ContextMenuEntry[] = [
+      ...this.selectEntries(),
       { id: 'newNote', label: t('common.newNote'), icon: ICON_NEW_NOTE },
       { id: 'newFolder', label: t('sidebar.menu.newSubfolder'), icon: ICON_NEW_FOLDER },
     ];
 
-    if (node.noteCount > 0) {
+    if (node.noteCount > 0 && this.noteExport.filesAvailable) {
       items.push({ divider: true }, ...folderExportMenu(t, this.noteExport.pdfAvailable));
     }
 
@@ -530,9 +592,29 @@ export class SidebarComponent {
       return;
     }
 
+    this.openNoteMenu(event.clientX, event.clientY, note);
+  }
+
+  /** "Select", first in the menu of a row of the drawer: a finger has no Ctrl+click. */
+  private selectEntries(): ContextMenuEntry[] {
+    return this.layout.drawerOpen() ? [{ id: 'select', label: this.i18n.t('sidebar.menu.select'), icon: ICON_SELECT }, { divider: true }] : [];
+  }
+
+  protected moveSelection(): void {
+    this.moveTargets.set(topLevelItems(this.selectedItems(), this.foldersService.folders(), this.treeNotes()));
+  }
+
+  protected deleteSelection(): void {
+    this.requestDeletion(this.selectedItems());
+  }
+
+  private openNoteMenu(x: number, y: number, note: TreeNote): void {
+    const target: SidebarDragItem = { kind: 'note', id: note.id };
+
     const t = this.i18n.t;
     const items: ContextMenuEntry[] = [
-      noteExportMenu(t, this.noteExport.pdfAvailable),
+      ...this.selectEntries(),
+      noteExportMenu(t, this.noteExport.pdfAvailable, this.noteExport.filesAvailable),
       { divider: true },
       { id: 'moveTo', label: t('sidebar.menu.moveTo'), icon: ICON_MOVE },
       ...this.transferEntries(),
@@ -541,14 +623,13 @@ export class SidebarComponent {
       { id: 'delete', label: t('sidebar.menu.deleteNote'), icon: ICON_DELETE, danger: true },
     ];
 
-    this.ctxMenu.set({ items, x: event.clientX, y: event.clientY, target, targets });
+    this.ctxMenu.set({ items, x, y, target, targets: [target] });
   }
 
   private openSelectionMenu(event: MouseEvent, target: SidebarDragItem, targets: SidebarDragItem[]): void {
     const t = this.i18n.t;
     const items: ContextMenuEntry[] = [
-      selectionExportMenu(t, this.noteExport.pdfAvailable),
-      { divider: true },
+      ...(this.noteExport.filesAvailable ? [selectionExportMenu(t, this.noteExport.pdfAvailable), { divider: true } as const] : []),
       { id: 'moveTo', label: t('sidebar.menu.moveItems', { count: targets.length }), icon: ICON_MOVE },
       ...this.transferEntries(),
       { id: 'color', label: t('sidebar.menu.color'), icon: ICON_COLOR },
@@ -632,6 +713,9 @@ export class SidebarComponent {
         }
         break;
       }
+      case 'select':
+        this.selecting.set(true);
+        break;
       case 'moveTo':
         this.moveTargets.set(topLevelItems(targets, this.foldersService.folders(), this.treeNotes()));
         break;

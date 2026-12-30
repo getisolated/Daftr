@@ -13,8 +13,15 @@ export function isPdfExportAvailable(platform: Platform): boolean {
   return platform !== 'linux';
 }
 
-/** Context-menu entry of a note, the same in the tabs, the editor and the sidebar: its actions open in a submenu. */
-export function noteExportMenu(t: Translator, pdf: boolean): ContextMenuItem {
+/**
+ * Context-menu entry of a note, the same in the tabs, the editor and the sidebar: its actions open in a submenu.
+ * Without file exports (phones), only the copy is left.
+ */
+export function noteExportMenu(t: Translator, pdf: boolean, files = true): ContextMenuItem {
+  if (!files) {
+    return { id: 'export:copy', label: t('editor.export.copyContent'), icon: ICON_COPY };
+  }
+
   const children: ContextMenuItem[] = [
     { id: 'export:copy', label: t('editor.export.copyContent'), icon: ICON_COPY },
     { id: 'export:md', label: t('editor.export.markdown'), icon: ICON_EXPORT },

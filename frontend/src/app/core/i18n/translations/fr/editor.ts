@@ -68,6 +68,8 @@ export const FR_EDITOR: Record<keyof typeof EN_EDITOR, string> = {
   'editor.breadcrumbs.label': 'Chemin de la note',
 
   // Barre de mise en forme
+  'editor.formatBar.undo': 'Annuler',
+  'editor.formatBar.redo': 'Rétablir',
   'editor.formatBar.label': 'Mise en forme',
   'editor.formatBar.style': 'Style',
   'editor.formatBar.group.text': 'Texte',

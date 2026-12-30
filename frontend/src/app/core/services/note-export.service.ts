@@ -6,6 +6,7 @@ import { Note, QUICK_NOTES_TAB_ID } from '../models/note.model';
 import { SidebarDragItem } from '../models/folder.model';
 import { buildHtmlDocument } from '../../shared/markdown/export-html';
 import { ArchiveEntry, folderArchiveEntries, selectionArchiveEntries } from '../utils/export-archive.util';
+import { CapabilitiesService } from './capabilities.service';
 import { DesktopBridgeService } from './desktop-bridge.service';
 import { FoldersService } from './folders.service';
 import { NotesService } from './notes.service';
@@ -26,6 +27,8 @@ export class NoteExportService {
 
   /** PDF entries are offered only where the system can print them (see `isPdfExportAvailable`). */
   readonly pdfAvailable = isPdfExportAvailable(inject(PlatformService).platform);
+  /** Whether an export can be saved to a file; copying a note is always possible. */
+  readonly filesAvailable = inject(CapabilitiesService).can.export;
 
   /** The quick notes document is made of other notes: it has no content of its own to export. */
   canExport(noteId: number | null): boolean {

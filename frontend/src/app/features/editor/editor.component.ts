@@ -53,6 +53,8 @@ import { FormattingBarService } from '../../core/services/formatting-bar.service
 import { ThemeService } from '../../core/services/theme.service';
 import { TabsService } from '../../core/services/tabs.service';
 import { LayoutService } from '../../core/services/layout.service';
+import { CompactLayoutService } from '../../core/services/compact-layout.service';
+import { ViewportService } from '../../core/services/viewport.service';
 import { acceleratorToCodeMirrorKey } from '../../core/utils/accelerator.util';
 import { Note, QUICK_NOTES_TAB_ID, QUICK_NOTES_TITLE } from '../../core/models/note.model';
 import { CollectionFileRef } from '../../core/models/collection.model';
@@ -194,7 +196,13 @@ const REMOTE_CHANGE_BADGE_MS = 8000;
         @if (find.isOpen()) {
           <app-find-panel />
         } @else if (outlineShown()) {
+          @if (compactLayout.compact()) {
+            <div class="toc-backdrop" (click)="compactLayout.setOutline(false)"></div>
+          }
           <nav #toc class="toc" [attr.aria-label]="i18n.t('editor.toc.label')">
+            @if (compactLayout.compact()) {
+              <div class="toc-title">{{ i18n.t('editor.toc.label') }}</div>
+            }
             @for (heading of headings(); track heading.from; let i = $index) {
               <button
                 type="button"
@@ -203,7 +211,7 @@ const REMOTE_CHANGE_BADGE_MS = 8000;
                 [class.toc-h3]="heading.level === 3"
                 [class.active]="i === activeHeading()"
                 [title]="heading.text"
-                (click)="goToHeading(heading)"
+                (click)="goToHeading(heading); compactLayout.setOutline(false)"
               >{{ heading.text }}</button>
             }
           </nav>
@@ -261,6 +269,8 @@ export class EditorComponent implements OnDestroy, OnChanges {
   private fileDocs = inject(FileDocsService);
   private collections = inject(CollectionsService);
   protected readonly layout = inject(LayoutService);
+  protected readonly compactLayout = inject(CompactLayoutService);
+  private readonly touch = inject(ViewportService).mobile;
 
   readonly activeNote = signal<Note | null>(null);
   /** The collection file open, `null` for a note (the conflict banner looks at it). */
@@ -293,7 +303,7 @@ export class EditorComponent implements OnDestroy, OnChanges {
 
   /** The quick notes are a list of short notes: an outline of their headings would mean nothing. Never in zen mode. */
   protected readonly outlineShown = computed(() =>
-    this.settingsService.settings().showOutline && !this.layout.zenMode() && this.headings().length > 0 && this.activeNote()?.id !== QUICK_NOTES_TAB_ID
+    (this.compactLayout.compact() ? this.compactLayout.outlineOpen() : this.settingsService.settings().showOutline) && !this.layout.zenMode() && this.headings().length > 0 && this.activeNote()?.id !== QUICK_NOTES_TAB_ID
   );
 
   /**
@@ -305,7 +315,7 @@ export class EditorComponent implements OnDestroy, OnChanges {
   );
 
   /** Source, preview, or both side by side. Remembered by each tab; a newly opened note takes the mode of the last note shown. */
-  protected readonly viewMode = signal<EditorViewMode>('source');
+  readonly viewMode = signal<EditorViewMode>('source');
   /** A note was shown since the app started: `viewMode` is its mode, not the default one. */
   private noteShown = false;
   private carriedAnchor: { anchor: string; at: number } | null = null;
@@ -411,6 +421,11 @@ export class EditorComponent implements OnDestroy, OnChanges {
       if (toc) this.revealActiveHeading(toc, index);
     });
 
+    // No room side by side on a phone
+    effect(() => {
+      if (this.compactLayout.compact() && this.viewMode() === 'split') untracked(() => this.viewMode.set('source'));
+    });
+
     // Full preview: the formatting bar has nothing to act on
     effect(() => this.formattingBar.setPreviewOnly(this.viewMode() === 'preview'));
     // The quick notes document follows new notes sent from the overlay while it is open
@@ -469,7 +484,7 @@ export class EditorComponent implements OnDestroy, OnChanges {
   }
 
   /** Applies a view mode; the preview gets the current text at once. */
-  protected setViewMode(mode: EditorViewMode): void {
+  setViewMode(mode: EditorViewMode): void {
     if (mode !== 'source' && this.editorView) {
       this.previewContent.set(this.editorView.state.doc.toString());
     }
@@ -820,6 +835,8 @@ export class EditorComponent implements OnDestroy, OnChanges {
         notes: () => this.notes.notes().filter(n => !n.tags.includes(QUICK_NOTE_TAG)),
         folders: () => this.folders.folders(),
       }),
+      // Virtual keyboard: CodeMirror turns its corrections and suggestions off by default
+      this.touch ? EditorView.contentAttributes.of({ spellcheck: 'true', autocorrect: 'on', autocapitalize: 'sentences' }) : [],
       drawSelection(),
       // Several cursors, like VS Code: Alt+click adds one (Ctrl+click follows links), Shift+Alt+drag selects a column
       EditorState.allowMultipleSelections.of(true),
@@ -1072,7 +1089,7 @@ export class EditorComponent implements OnDestroy, OnChanges {
         }
 
         if (this.noteExport.canExport(this.activeNote()?.id ?? null)) {
-          items.push({ divider: true }, noteExportMenu(t, this.noteExport.pdfAvailable));
+          items.push({ divider: true }, noteExportMenu(t, this.noteExport.pdfAvailable, this.noteExport.filesAvailable));
         }
 
         this.ctxMenu.set({ items, x: event.clientX, y: event.clientY });

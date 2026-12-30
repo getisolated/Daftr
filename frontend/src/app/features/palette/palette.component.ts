@@ -12,6 +12,7 @@ import { LayoutService } from '../../core/services/layout.service';
 import { CollectionsService } from '../../core/services/collections.service';
 import { NoteExportService } from '../../core/services/note-export.service';
 import { ThemeService } from '../../core/services/theme.service';
+import { ViewportService } from '../../core/services/viewport.service';
 import { PaletteResult } from '../../core/models/note.model';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { noteDisplayTitle } from '../../core/utils/note-title.util';
@@ -28,6 +29,11 @@ import { buildThemePickerItems } from '../../core/utils/theme.util';
       <div class="palette-backdrop" (click)="close()">
         <div class="palette-panel" (click)="$event.stopPropagation()" (keydown)="onKeydown($event)">
           <div class="palette-input-wrap">
+            @if (compact()) {
+              <button class="palette-back" type="button" (click)="close()" [attr.aria-label]="i18n.t('workspace.mobile.back')">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+              </button>
+            }
             <svg class="palette-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
             </svg>
@@ -154,6 +160,7 @@ export class PaletteComponent implements OnDestroy {
   private cancelFileSearch: (() => void) | null = null;
   private noteExport = inject(NoteExportService);
   private themeService = inject(ThemeService);
+  protected readonly compact = inject(ViewportService).compact;
 
   @ViewChild('inputEl') inputEl!: ElementRef<HTMLInputElement>;
 
@@ -324,7 +331,7 @@ export class PaletteComponent implements OnDestroy {
     }
 
     if (mode === 'command' && !query.trim()) {
-      this._results.set(this.commands);
+      this._results.set(this.availableCommands());
       return;
     }
 
@@ -354,7 +361,7 @@ export class PaletteComponent implements OnDestroy {
       .map(n => ({ type: 'note', note: n }));
 
     if (mode === 'command') {
-      const cmdResults = this.commands.filter(r =>
+      const cmdResults = this.availableCommands().filter(r =>
         r.command!.label.toLowerCase().includes(query.toLowerCase())
       );
       this._results.set([...cmdResults, ...noteResults, ...this.fileNameResults(query)]);
@@ -466,6 +473,11 @@ export class PaletteComponent implements OnDestroy {
     }
   }
 
+  /** A phone has no zen mode: its page is already alone on the screen. */
+  private availableCommands(): PaletteResult[] {
+    return this.compact() ? this.commands.filter(result => result.command?.id !== 'zen-mode') : this.commands;
+  }
+
   /** Copy / export of the note being edited (none on the home page or the quick notes). */
   private exportCommands(): PaletteResult[] {
     const noteId = this.tabs.activeNoteId();
@@ -484,6 +496,10 @@ export class PaletteComponent implements OnDestroy {
         action: () => { void this.noteExport.runNoteAction(actionId, noteId); },
       },
     });
+
+    if (!this.noteExport.filesAvailable) {
+      return [command('copy-note-content', 'copyNoteContent', 'export:copy')];
+    }
 
     const commands = [
       command('copy-note-content', 'copyNoteContent', 'export:copy'),

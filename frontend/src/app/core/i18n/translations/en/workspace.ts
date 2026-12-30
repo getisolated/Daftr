@@ -30,6 +30,13 @@ export const EN_WORKSPACE = {
   'workspace.tabs.closeOthers': 'Close Others',
   'workspace.tabs.closeAll': 'Close All Tabs',
 
+  'workspace.mobile.menu': 'Open navigation',
+  'workspace.mobile.back': 'Back',
+  'workspace.mobile.more': 'More actions',
+  'workspace.mobile.tabs': 'Tabs',
+  'workspace.mobile.noTabs': 'No open tab.',
+  'workspace.mobile.noNotes': 'No notes here.',
+
   'workspace.palette.placeholderSearch': 'Search all notes... (or #tag to filter)',
   'workspace.palette.placeholderTag': 'Filter by tag...',
   'workspace.palette.placeholderTheme': 'Select Color Theme (Up/Down Keys to Preview)',

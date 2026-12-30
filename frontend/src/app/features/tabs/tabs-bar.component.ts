@@ -9,6 +9,7 @@ import { DesktopBridgeService } from '../../core/services/desktop-bridge.service
 import { LayoutService } from '../../core/services/layout.service';
 import { SettingsService } from '../../core/services/settings.service';
 import { PlatformService } from '../../core/services/platform.service';
+import { CapabilitiesService } from '../../core/services/capabilities.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { noteDisplayTitle } from '../../core/utils/note-title.util';
 import { SidebarStateService } from '../../core/services/sidebar-state.service';
@@ -83,7 +84,7 @@ import { noteExportMenu } from '../../core/utils/export-menu.util';
             (auxclick)="onAuxClick($event, i)"
             (contextmenu)="onTabContextMenu($event, i)"
             [title]="tabTitle(tab)"
-            draggable="true"
+            [attr.draggable]="can.windowControls"
             (dragstart)="onDragStart($event, i)"
             (dragover)="onDragOver($event, i)"
             (dragleave)="onDragLeave()"
@@ -137,7 +138,7 @@ import { noteExportMenu } from '../../core/utils/export-menu.util';
       }
 
       <!-- Window controls (macOS has the native traffic lights instead) -->
-      @if (!platform.isMac) {
+      @if (!platform.isMac && can.windowControls) {
       <div class="window-controls">
         <button class="wc-btn minimize" (click)="minimize()" [title]="i18n.t('workspace.tabs.minimize')">
           <svg width="10" height="1" viewBox="0 0 10 1"><rect width="10" height="1" fill="currentColor"/></svg>
@@ -170,6 +171,7 @@ import { noteExportMenu } from '../../core/utils/export-menu.util';
 export class TabsBarComponent {
   protected readonly i18n = inject(I18nService);
   protected readonly platform = inject(PlatformService);
+  protected readonly can = inject(CapabilitiesService).can;
   private tabs$ = inject(TabsService);
   private desktop = inject(DesktopBridgeService);
   private layout = inject(LayoutService);
@@ -359,7 +361,7 @@ export class TabsBarComponent {
     ];
 
     if (this.noteExport.canExport(tab.noteId)) {
-      items.push({ divider: true }, noteExportMenu(this.i18n.t, this.noteExport.pdfAvailable));
+      items.push({ divider: true }, noteExportMenu(this.i18n.t, this.noteExport.pdfAvailable, this.noteExport.filesAvailable));
     }
 
     this.ctxMenu.set({ items, x: event.clientX, y: event.clientY, tabIndex: index });

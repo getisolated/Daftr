@@ -32,6 +32,13 @@ export const FR_WORKSPACE: Record<keyof typeof EN_WORKSPACE, string> = {
   'workspace.tabs.closeOthers': 'Fermer les autres',
   'workspace.tabs.closeAll': 'Fermer tous les onglets',
 
+  'workspace.mobile.menu': 'Ouvrir la navigation',
+  'workspace.mobile.back': 'Retour',
+  'workspace.mobile.more': 'Autres actions',
+  'workspace.mobile.tabs': 'Onglets',
+  'workspace.mobile.noTabs': 'Aucun onglet ouvert.',
+  'workspace.mobile.noNotes': 'Aucune note ici.',
+
   'workspace.palette.placeholderSearch': 'Rechercher dans toutes les notes... (ou #tag pour filtrer)',
   'workspace.palette.placeholderTag': 'Filtrer par tag...',
   'workspace.palette.placeholderTheme': 'Choisir un thème de couleurs (flèches haut/bas pour prévisualiser)',

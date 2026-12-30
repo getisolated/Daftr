@@ -35,6 +35,9 @@ export const FR_SIDEBAR: Record<keyof typeof EN_SIDEBAR, string> = {
 
   // Menus contextuels
   'sidebar.menu.newSubfolder': 'Nouveau sous-dossier',
+  'sidebar.menu.select': 'Sélectionner',
+  'sidebar.count.selected.one': '{count} sélectionné',
+  'sidebar.count.selected.other': '{count} sélectionnés',
   'sidebar.menu.moveTo': 'Déplacer vers…',
   'sidebar.menu.color': 'Couleur…',
   'sidebar.menu.emptyFolder': 'Vider le dossier…',

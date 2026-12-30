@@ -111,7 +111,7 @@ export const FR_SYNC: Record<keyof typeof EN_SYNC, string> = {
   'sync.screen.passwordNotice': 'Le mot de passe maître n’est pas transmis ; la copie sera sans mot de passe.',
   'sync.screen.collections': 'Collections de ce profil',
   'sync.screen.noCollection': 'Ce profil n’a aucune collection de dossier.',
-  'sync.screen.noDevice': 'Liez d’abord un appareil avec le code à droite : vous choisirez ensuite ce qu’il reçoit.',
+  'sync.screen.noDevice': 'Liez d’abord un appareil avec son code : vous choisirez ensuite ce qu’il reçoit.',
   'sync.screen.pending': 'En attente : l’appareil n’a encore rien reçu.',
   'sync.screen.cell': '{row}, avec {device}',
   'sync.screen.dismiss': 'Fermer',

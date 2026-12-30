@@ -1,10 +1,12 @@
 import {
   ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal,
 } from '@angular/core';
+import { redo, undo } from '@codemirror/commands';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { FormattingBarService } from '../../core/services/formatting-bar.service';
 import { SettingsService } from '../../core/services/settings.service';
+import { ViewportService } from '../../core/services/viewport.service';
 import { TranslationKey } from '../../core/i18n/translations';
 import { shouldCondense } from '../../core/utils/formatting-bar.util';
 import { FORMATTING_BAR_GROUPS, FORMAT_ACTIONS, FormatAction } from '../../shared/codemirror/formatting-commands';
@@ -80,7 +82,18 @@ function contentLength(bar: HTMLElement, style: CSSStyleDeclaration, vertical: b
     '(mousedown)': '$event.preventDefault()',
   },
   template: `
-    @for (group of groups; track group.id) {
+    @if (compact()) {
+      <div class="group" role="group">
+        <button type="button" class="tool" [attr.aria-label]="i18n.t('editor.formatBar.undo')" [disabled]="!bar.canEdit()" tabindex="-1" (click)="undo()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
+        </button>
+        <button type="button" class="tool" [attr.aria-label]="i18n.t('editor.formatBar.redo')" [disabled]="!bar.canEdit()" tabindex="-1" (click)="redo()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg>
+        </button>
+      </div>
+      <span class="separator" aria-hidden="true"></span>
+    }
+    @for (group of groups(); track group.id) {
       @if ($index > 0 && !condensed()) {
         <span class="separator" aria-hidden="true"></span>
       }
@@ -142,6 +155,7 @@ export class FormattingBarComponent {
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
 
+  protected readonly compact = inject(ViewportService).compact;
   private readonly sanitizer = inject(DomSanitizer);
 
   /** The icons are the app's own constant SVG markup (no user input), which Angular's sanitizer would strip. */
@@ -159,10 +173,12 @@ export class FormattingBarComponent {
   private readonly available = signal(Number.POSITIVE_INFINITY);
 
   /** The full bar does not fit: one drop-down per group, to keep it short. */
-  protected readonly condensed = computed(() => shouldCondense(this.fullLength(), this.available()));
+  protected readonly condensed = computed(() => !this.compact() && shouldCondense(this.fullLength(), this.available()));
 
   protected readonly actions = FORMAT_ACTIONS;
-  protected readonly groups = FORMATTING_BAR_GROUPS;
+  /** On a phone the bar scrolls: the lists, the most used, come first. */
+  protected readonly groups = computed(() =>
+    this.compact() ? [...FORMATTING_BAR_GROUPS].sort((a, b) => Number(b.id === 'lists') - Number(a.id === 'lists')) : FORMATTING_BAR_GROUPS);
   protected readonly headingShortLabels = HEADING_SHORT_LABELS;
   protected readonly headingOptions = computed<SelectOption[]>(() => HEADING_FORMATS.map(id => ({ value: id, label: this.i18n.t(FORMAT_ACTIONS[id].labelKey) })));
 
@@ -261,6 +277,14 @@ export class FormattingBarComponent {
     if (action) {
       this.apply(action);
     }
+  }
+
+  protected undo(): void {
+    this.bar.run(view => undo(view));
+  }
+
+  protected redo(): void {
+    this.bar.run(view => redo(view));
   }
 
   protected apply(item: FormatAction): void {

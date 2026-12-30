@@ -1,0 +1,413 @@
+// Layout of a phone. `html.compact` is only set on Android / iOS below 720 px (ViewportService): a computer never reads
+// any of this. Kept in one place, apart from the components, whose own styles stay those of the desktop.
+
+html.mobile {
+  // No grey flash under each tap, no pull-to-refresh, no text zoom behind the layout's back
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  text-size-adjust: 100%;
+}
+
+@keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } }
+@keyframes veil-in { from { opacity: 0; } }
+
+@mixin sheet {
+  position: fixed;
+  inset: auto 0 0 0;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 0 0 12px;
+  border: none;
+  border-radius: 20px 20px 0 0;
+  background: var(--daftr-bg-panel);
+  box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.35);
+  animation: sheet-in 0.18s ease-out;
+
+  // The handle
+  &::before {
+    content: '';
+    display: block;
+    flex: none;
+    width: 36px;
+    height: 4px;
+    margin: 10px auto 8px;
+    border-radius: 2px;
+    background: var(--daftr-border);
+  }
+}
+
+@mixin full-screen {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+@mixin wide-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+html.compact.mobile {
+  // Below 16 px, a focused field makes the web view zoom in
+  input:not([type='checkbox']):not([type='range']), textarea { font-size: 16px; }
+
+  // ── Drawer: moved by `left`, a transform would trap its fixed menus and dialogs ──
+  app-root app-sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: -330px;
+    z-index: 1000;
+    width: min(316px, calc(100vw - 56px)) !important;
+    border-right: none;
+    visibility: hidden;
+    transition: left 0.2s ease-out, visibility 0s 0.2s;
+
+    &.drawer-open {
+      left: 0;
+      visibility: visible;
+      box-shadow: 8px 0 32px rgba(0, 0, 0, 0.35);
+      transition: left 0.2s ease-out;
+    }
+
+    // Asked from the page while the drawer is closed
+    > app-context-menu, > app-confirm-dialog, > app-move-to-dialog, > app-color-picker { visibility: visible; }
+    .resize-handle { display: none; }
+
+    .toolbar { height: 56px; padding: 0 8px 0 16px; }
+    .toolbar-title { font-size: 20px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+    .toolbar .icon-btn { width: 44px; height: 44px; border-radius: 12px; svg { width: 20px; height: 20px; } }
+
+    .tree { padding: 0 8px 8px; }
+    .row {
+      height: 44px;
+      gap: 10px;
+      padding-right: 12px;
+      border-radius: 10px;
+      font-size: 15px;
+      &.selected { background: rgba(var(--daftr-accent-strong-rgb), 0.28); }
+      &.multi-selected { background: rgba(var(--daftr-accent-strong-rgb), 0.28); }
+    }
+    .row-icon { width: 18px; height: 18px; }
+    .chevron, .chevron-space { width: 16px; }
+    .count { font-size: 12px; line-height: 20px; border-radius: 10px; padding: 0 8px; }
+    .rename-input { height: 34px; border-radius: 8px; }
+    // No hover: the actions of a folder are in its menu
+    app-row-add-button { display: none; }
+    .row.folder:hover .count, .row.folder:focus-within .count { display: block; }
+
+    .section-header { height: 40px; padding: 0 16px; font-size: 13px; letter-spacing: 0; text-transform: none; }
+    .tag-list { gap: 8px; padding: 4px 16px 12px; max-height: 128px; }
+    .tag-chip { padding: 6px 12px; border-radius: 16px; font-size: 13px; }
+
+    .footer { padding: 8px; }
+    .footer-btn, .profile-btn, app-sync-indicator button { height: 48px; padding: 0 12px; gap: 12px; border-radius: 10px; font-size: 15px; }
+    .footer-btn svg { width: 20px; height: 20px; }
+  }
+
+  .drawer-veil { position: fixed; inset: 0; z-index: 999; background: rgba(0, 0, 0, 0.5); animation: veil-in 0.2s ease-out; }
+
+  .selection-bar {
+    display: flex;
+    align-items: center;
+    flex: none;
+    height: 56px;
+    padding: 0 4px;
+    gap: 4px;
+    color: var(--daftr-text-strong);
+    span { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    button { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border: none; border-radius: 12px; background: none; color: inherit; }
+    button.danger { color: var(--daftr-danger); }
+  }
+
+  // ── Home ──
+  app-home {
+    .home { padding: 12px 0 88px; }
+    .home.graph-mode { padding: 12px 16px 16px; .home-inner { gap: 12px; } .view-switch { margin: 0; } }
+    .home-inner { max-width: none; }
+    .home-header { display: block; margin: 0; }
+    .home-title, .search-btn, .new-btn { display: none; }
+    .home-actions { display: block; }
+    .view-switch { margin: 0 16px 8px; padding: 3px; border: none; border-radius: 12px; background: rgba(var(--daftr-hover-rgb), 0.08); }
+    .view-btn {
+      flex: 1;
+      height: 38px;
+      border-radius: 9px;
+      font-size: 14px;
+      font-weight: 600;
+      &.active { background: color-mix(in srgb, var(--daftr-bg-menu) 86%, #fff); color: var(--daftr-text-strong); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
+    }
+    .tag-filters { flex-wrap: nowrap; overflow-x: auto; margin: 0; padding: 4px 16px 12px; scrollbar-width: none; }
+    .tag-filter { flex: none; padding: 7px 14px; font-size: 13px; }
+    .notes-list { border: none; border-radius: 0; }
+    .note-row { min-height: 60px; padding: 10px 16px; gap: 12px; user-select: none; }
+    .note-icon { flex: none; color: var(--daftr-text-dimmed); }
+    .note-title { font-size: 16px; }
+    .note-date { font-size: 13px; }
+    app-graph-view .graph-btn { padding: 9px 14px; border-radius: 10px; font-size: 13px; }
+    app-graph-view .graph { border-radius: 14px; }
+    // The button creating a note is in this corner
+    app-graph-view .graph-legend { right: 88px; }
+  }
+
+  .new-note-fab {
+    position: fixed;
+    right: 16px;
+    bottom: 20px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    border: none;
+    border-radius: 18px;
+    background: var(--daftr-accent);
+    color: #fff;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    &:active { background: var(--daftr-accent-hover); }
+  }
+
+  // ── Note ──
+  app-editor {
+    .view-modes { display: none; }
+    .breadcrumbs { padding: 8px 16px 4px; font-size: 13px; }
+    .remote-change { right: 16px; }
+    .cm-editor .cm-content { padding: 12px 16px 40vh; }
+    .cm-editor { font-size: 16px; }
+    .cm-editor .cm-lineNumbers .cm-gutterElement { padding-left: 4px; }
+
+    .toc-backdrop { position: fixed; inset: 0; z-index: 940; background: rgba(0, 0, 0, 0.5); animation: veil-in 0.2s ease-out; }
+    .toc { @include sheet; z-index: 950; margin: 0; }
+    .toc-title { flex: none; padding: 4px 20px 10px; font-size: 17px; font-weight: 700; color: var(--daftr-text-strong); }
+    .toc-item {
+      height: 48px;
+      padding: 0 20px;
+      border-left: 3px solid transparent;
+      font-size: 15px;
+      color: var(--daftr-text);
+      &.toc-h2 { padding-left: 36px; }
+      &.toc-h3 { padding-left: 52px; }
+      &.active { border-left-color: var(--daftr-accent); color: var(--daftr-accent-text); }
+    }
+
+    // Over the top of the note, the text stays in sight below
+    app-find-panel {
+      position: absolute;
+      inset: 0 0 auto 0;
+      z-index: 30;
+      width: auto;
+      max-height: 60%;
+      margin: 0;
+      padding: 10px 12px;
+      background: var(--daftr-bg-panel);
+      border-bottom: 1px solid var(--daftr-border);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+      .field { height: 40px; border-radius: 10px; }
+    }
+  }
+
+  app-formatting-bar {
+    --bar-thickness: 56px;
+    --tool-width: 44px;
+    --tool-height: 44px;
+    --tool-icon: 21px;
+    --group-gap: 0px;
+    --separator-margin: 4px;
+    padding: 0 8px;
+    scrollbar-width: none;
+    &::-webkit-scrollbar { display: none; }
+    .tool { border-radius: 10px; }
+  }
+
+  app-backlinks-panel {
+    .backlinks-header { height: 44px; padding: 0 16px; font-size: 13px; letter-spacing: 0; text-transform: none; }
+    .backlink { padding: 10px 8px; }
+    .backlink-title { font-size: 15px; }
+    .backlink-excerpt { font-size: 13px; }
+  }
+  // Typing: the room goes to the text
+  .app-main:has(.cm-focused) app-backlinks-panel { display: none; }
+
+  // ── Menus as bottom sheets ──
+  app-context-menu {
+    .ctx-backdrop { background: rgba(0, 0, 0, 0.5); animation: veil-in 0.2s ease-out; }
+    .ctx-menu { @include sheet; left: 0 !important; top: auto !important; }
+    .ctx-heading { padding: 4px 20px 10px; font-size: 17px; font-weight: 700; color: var(--daftr-text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ctx-group { padding: 10px 20px 4px; font-size: 13px; font-weight: 600; color: var(--daftr-text-dimmed); }
+    .ctx-item { min-height: 48px; padding: 0 20px; gap: 16px; font-size: 15px; }
+    .ctx-icon { width: 20px; height: 20px; }
+    .ctx-icon-spacer { width: 20px; }
+    .ctx-shortcut { display: none; }
+    .ctx-divider { margin: 6px 0; background: var(--daftr-border-subtle); }
+  }
+
+  app-profile-menu {
+    @include sheet;
+    left: 0 !important;
+    bottom: 0 !important;
+    // Its veil: the menu has none of its own
+    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.5);
+    .menu-title { padding: 4px 20px 10px; font-size: 17px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--daftr-text-strong); }
+    .menu-item { min-height: 48px; padding: 0 20px; gap: 16px; font-size: 15px; }
+    .divider { margin: 6px 0; }
+  }
+
+  app-move-to-dialog {
+    .dialog { @include sheet; height: 75vh; padding: 0 16px 16px; }
+    .title { font-size: 17px; font-weight: 700; }
+    .filter { height: 44px; padding: 0 12px; border-radius: 10px; }
+    .options { flex: 1; }
+    .option { height: 48px; padding: 0 12px; gap: 14px; border-radius: 10px; font-size: 15px; }
+    .twisty, .twisty-space { width: 32px; height: 48px; }
+    .btn { @include wide-button; }
+  }
+
+  // ── Dialogs ──
+  app-confirm-dialog, app-password-prompt {
+    .dialog { width: calc(100vw - 48px); max-width: 420px; padding: 24px 20px 20px; border-radius: 20px; }
+    .title { font-size: 18px; font-weight: 700; }
+    .message { font-size: 15px; }
+    .actions { flex-direction: column; flex-wrap: nowrap; gap: 10px; }
+    .btn { @include wide-button; }
+    .input { height: 48px; padding: 0 14px; border-radius: 12px; }
+  }
+
+  app-profile-settings-dialog {
+    .dialog { @include full-screen; padding: 16px; gap: 20px; }
+    .title { font-size: 20px; font-weight: 700; }
+    .identity { flex-direction: column; align-items: stretch; app-profile-avatar { align-self: center; } }
+    .field { font-size: 14px; gap: 8px; }
+    .input { height: 48px; padding: 0 14px; border-radius: 12px; }
+    .icon-actions .btn { height: 44px; display: inline-flex; align-items: center; padding: 0 16px; border-radius: 12px; font-size: 14px; }
+    .expander { min-height: 52px; font-size: 15px; }
+    app-checkbox { font-size: 15px; }
+    .actions { flex-direction: column; flex-wrap: nowrap; gap: 10px; margin-top: auto; }
+    .actions .btn { @include wide-button; margin: 0; &.delete-btn { order: 1; } }
+  }
+
+  // ── Search and commands ──
+  app-palette {
+    .palette-backdrop { padding: 0; }
+    .palette-panel { @include full-screen; display: flex; flex-direction: column; background: var(--daftr-bg); }
+    .palette-input-wrap { flex: none; gap: 4px; height: 64px; padding: 8px 12px 8px 4px; }
+    .palette-back { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 48px; padding: 0; border: none; background: none; color: var(--daftr-text-strong); }
+    .palette-icon { display: none; }
+    .palette-input { min-width: 0; height: 48px; padding: 0 14px; border-radius: 12px; background: var(--daftr-bg-input); }
+    .palette-clear { width: 44px; height: 48px; font-size: 24px; }
+    .palette-results { flex: 1; min-height: 0; max-height: none; }
+    .palette-item { min-height: 56px; padding: 8px 16px; gap: 16px; }
+    // No keyboard to move a highlight
+    .palette-item.selected { background: none; }
+    .palette-item:active { background: rgba(var(--daftr-hover-rgb), 0.08); }
+    .item-icon svg { width: 20px; height: 20px; }
+    .item-label { font-size: 15px; }
+    .item-desc { font-size: 13px; }
+    .item-shortcut { display: none; }
+  }
+
+  // ── Settings: the categories, then one page each ──
+  app-settings {
+    .modal { @include full-screen; background: var(--daftr-bg); font-size: 15px; }
+    .header { padding: 0 0 8px; }
+    .title-row { justify-content: flex-start; height: 56px; margin: 0; padding: 0 4px; }
+    .title-row .icon-btn { display: none; }
+    .back-btn { display: flex; align-items: center; justify-content: center; width: 44px; height: 48px; padding: 0; border: none; background: none; color: var(--daftr-text-strong); }
+    .title { padding: 0 4px; font-size: 20px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--daftr-text-strong); }
+    .search { margin: 0 16px; &.hidden { display: none; } input { height: 46px; padding: 0 14px; border-radius: 12px; } .count { display: none; } }
+    .toc { display: none; }
+    .list { padding: 0 0 24px; }
+    // Already the title of the page, except among the results of a search
+    .header:has(.search.hidden) ~ .body h2 { display: none; }
+    h2 { margin: 16px 16px 4px; font-size: 14px; color: var(--daftr-accent-text); }
+    .setting { padding: 14px 16px; border-left: none; border-bottom: 1px solid var(--daftr-border-subtle); border-radius: 0; }
+    .setting-title .category { display: none; }
+    .description { font-size: 13.5px; }
+    .reset { opacity: 1; width: 40px; height: 32px; font-size: 16px; }
+    app-select { max-width: none; }
+    app-select .trigger, .control { width: 100%; max-width: none; height: 46px; padding: 0 14px; border-radius: 12px; font-size: 15px; }
+
+    // A checkbox is a switch, on the right of its text
+    app-checkbox {
+      display: flex;
+      flex-direction: row-reverse;
+      align-items: center;
+      gap: 16px;
+      .label { flex: 1; }
+      .box { flex: none; position: relative; width: 48px; height: 28px; border: none; border-radius: 14px; background: var(--daftr-border); transition: background 0.15s; svg { display: none; } }
+      .box::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+      &.checked .box { background: var(--daftr-accent); }
+      &.checked .box::after { transform: translateX(20px); }
+    }
+
+    .categories { flex: 1; min-height: 0; overflow-y: auto; }
+    .category-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      min-height: 68px;
+      padding: 10px 16px;
+      border: none;
+      border-bottom: 1px solid var(--daftr-border-subtle);
+      background: none;
+      color: var(--daftr-text-dimmed);
+      font: inherit;
+      text-align: left;
+    }
+    .category-text { display: flex; flex-direction: column; flex: 1; gap: 3px; min-width: 0; }
+    .category-name { font-size: 16px; font-weight: 600; color: var(--daftr-text-strong); }
+    .category-summary { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .categories-version { margin: 0; padding: 20px; text-align: center; font-size: 13px; color: var(--daftr-text-dimmed); }
+  }
+
+  app-select .option { height: 44px; padding: 0 14px; font-size: 15px; }
+
+  // ── Synchronization ──
+  app-sync-screen {
+    .dialog { @include full-screen; }
+    .header { height: 56px; padding: 0 8px 0 16px; box-sizing: border-box; }
+    .title { font-size: 20px; font-weight: 700; }
+    .close { width: 44px; height: 44px; }
+    .columns { flex-direction: column; overflow-y: auto; }
+    .left { flex: none; overflow: visible; padding: 16px; }
+    .right { width: auto; padding: 16px; border-left: none; border-top: 1px solid var(--daftr-border-soft); overflow: visible; }
+    .btn { min-height: 44px; padding: 0 16px; border-radius: 12px; font-size: 14px; }
+    .head { flex-direction: column; align-items: stretch; gap: 10px; }
+    app-select, app-select .trigger { width: 100%; max-width: none; }
+    app-select .trigger { height: 46px; padding: 0 14px; border-radius: 12px; font-size: 15px; }
+    .hint { font-size: 14px; }
+    app-otp-input .box { max-width: 48px; height: 58px; font-size: 28px; }
+  }
+
+  // ── Unlock ──
+  app-unlock {
+    .title-bar { display: none; }
+    .panel { gap: 16px; padding: 24px; }
+    .title { font-size: 22px; }
+    .message { font-size: 15px; }
+    .form { flex-direction: column; gap: 12px; width: 100%; }
+    .input { flex: none; height: 50px; padding: 0 16px; border-radius: 12px; }
+    .btn { @include wide-button; }
+    .others { width: 100%; }
+    .others-title { font-size: 13px; letter-spacing: 0; text-transform: none; }
+    .other { height: 52px; font-size: 15px; border-radius: 10px; }
+  }
+}

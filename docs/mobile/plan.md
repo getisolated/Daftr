@@ -135,12 +135,12 @@ Une seule branche (`NF/feat/mobile-261230`) et une seule PR pour tout le mode mo
 |---|---|---|---|
 | **0. Essai** (non fusionné) | App lancée sur le téléphone, SQLite ouvert, appairage et synchronisation avec un PC, clavier dans CodeMirror | outillage | M |
 | **1. Socle Rust** | lib + bin, `cfg(desktop)`, plugins par cible, corbeille, cycle de vie, `app_capabilities` | 0 | L |
-| **2. Projet Android** | `gen/android` versionné, manifeste, icônes, sauvegarde désactivée, job CI de compilation | 1 | M |
+| **2. Projet Android** | `gen/android` versionné, manifeste, icônes, sauvegarde désactivée, job CI de compilation, version propre au mobile | 1 | M |
 | **3. Socle front** | Service de plateforme, `dvh` et zones sûres, appui long, feuille basse, fonctions absentes masquées | 1 | M |
 | **4. Navigation mobile** | Coquille étroite, tiroir refermé à l'ouverture d'une note, liste des onglets, bouton retour, dialogues plein écran, sélection multiple | 3 | L |
 | **5. Éditeur mobile** | Barre au-dessus du clavier, liens, tableaux, aperçu, vidage des sauvegardes, graphe tactile | 4 | L |
 | **6. Synchronisation LAN** | Découverte, permissions, reprise au premier plan, scan du QR code, `DeviceKind::Phone` | 2, 4 | L |
-| **7. Bêta Android** | Export, clé de signature, APK dans la release, avis de nouvelle version avec lien vers la page, README | 5, 6 | M |
+| **7. Bêta Android** | Export, clé de signature, `release-android.yml`, avis de nouvelle version avec lien vers la page, README | 5, 6 | M |
 | **8. Cloud sur mobile** | Configuration, Keystore, dossier Cloud, cycle de vie, première connexion | 7, dossier Cloud livré sur PC | M |
 | **9. Partage sur mobile** | Invitations par lien, « Partagées avec moi », présence, coédition | 8, partage livré sur PC | L |
 
@@ -167,6 +167,14 @@ Xiaomi M2101K9G, Android 12, WebView 159, version de débogage.
 | Zones système | ✅ Marges posées par l'activité Android (barres, encoche, clavier) : sans elles, la barre du haut est inatteignable |
 | Saisie dans CodeMirror | ✅ Utilisable. Correction coupée par défaut par CodeMirror : réactivée sur écran tactile, vérifiée avec Gboard |
 | Découverte mDNS, appairage, reprise après veille | ⚠️ **Non testés**, par choix : le Wi-Fi utilisé isole les appareils. Le fonctionnement sur Android reste à prouver au lot 6 |
+
+### Publication : deux pipelines, deux versions
+
+- `release.yml` publie le PC (tags `vX.Y.Z`), `release-android.yml` publie le mobile (tags `android-vX.Y.Z`, `versionCode` toujours croissant). Un échec Android ne bloque jamais une version PC.
+- La CI des pull requests reste commune, avec un job de compilation Android.
+- Une release Android est toujours publiée avec `--latest=false` : l'updater PC lit `releases/latest/download/latest.json`.
+- Une modification qui ne touche qu'Android ne publie pas de version PC. La release Android est lancée à la main au début.
+- La compatibilité de la synchronisation dépend de la version du protocole, jamais de celle des applications.
 
 À reprendre au lot 2 : `gen/` est ignoré par git alors que le projet Android doit être versionné ; le modèle Tauri cible l'API 37, à ramener à 36.
 

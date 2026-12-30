@@ -3,6 +3,7 @@ import { appConfig } from './app/app.config';
 import { AppComponent } from './app/app.component';
 import { OverlayComponent } from './app/features/overlay/overlay.component';
 import { UnlockComponent } from './app/features/profiles/unlock.component';
+import { loadCapabilities } from './app/core/services/capabilities.service';
 import { currentWindowLabel } from './app/core/services/desktop-api';
 import { setSessionProfile } from './app/core/services/profile-session';
 import { fetchProfilesState } from './app/core/services/profiles-bridge.service';
@@ -36,7 +37,7 @@ async function readProfiles(): Promise<ProfilesState | null> {
 }
 
 async function start(): Promise<void> {
-  const profiles = await readProfiles();
+  const [profiles] = await Promise.all([readProfiles(), loadCapabilities()]);
   setSessionProfile(profiles?.activeId ?? null);
 
   // A protected profile shows its lock screen: nothing of its data is read before its password

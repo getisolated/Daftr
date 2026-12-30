@@ -109,7 +109,7 @@ export const EN_SYNC = {
   'sync.screen.passwordNotice': 'The master password is not sent: the copy will have no password.',
   'sync.screen.collections': 'Collections of this profile',
   'sync.screen.noCollection': 'This profile has no folder collection.',
-  'sync.screen.noDevice': 'Link a device first with the code on the right: you will then choose what it receives.',
+  'sync.screen.noDevice': 'Link a device first with its code: you will then choose what it receives.',
   'sync.screen.pending': 'Waiting: the device has received nothing yet.',
   'sync.screen.cell': '{row}, with {device}',
   'sync.screen.dismiss': 'Dismiss',

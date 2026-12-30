@@ -1,5 +1,5 @@
 import {
-  Component, OnInit, OnDestroy, ViewChild, computed, effect, inject, ChangeDetectionStrategy
+  Component, OnInit, OnDestroy, ViewChild, computed, effect, inject, untracked, ChangeDetectionStrategy
 } from '@angular/core';
 
 import { TabsBarComponent } from './features/tabs/tabs-bar.component';
@@ -11,6 +11,10 @@ import { FormattingBarComponent } from './features/formatting-bar/formatting-bar
 import { BacklinksPanelComponent } from './features/backlinks/backlinks-panel.component';
 import { SidebarComponent } from './features/sidebar/sidebar.component';
 import { ZenSidebarComponent } from './features/sidebar/zen-sidebar.component';
+import { MobileTopBarComponent } from './features/mobile/mobile-top-bar.component';
+import { MobileTabsComponent } from './features/mobile/mobile-tabs.component';
+import { CompactLayoutService } from './core/services/compact-layout.service';
+import { BackButtonService } from './core/services/back-button.service';
 import { NotesService } from './core/services/notes.service';
 import { TabsService } from './core/services/tabs.service';
 import { PaletteService } from './core/services/palette.service';
@@ -42,17 +46,31 @@ import { findSampleNotesToGather } from './core/utils/sample-notes.util';
   standalone: true,
   imports: [
     TabsBarComponent, EditorComponent, PaletteComponent, HomeComponent, SettingsComponent, SidebarComponent, ZenSidebarComponent, FormattingBarComponent,
-    BacklinksPanelComponent, ConfirmDialogComponent, ToastStackComponent, SyncScreenComponent,
+    BacklinksPanelComponent, ConfirmDialogComponent, ToastStackComponent, SyncScreenComponent, MobileTopBarComponent, MobileTabsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
   },
   template: `
     <div class="app-shell" [class.zen]="zenMode()">
-      <app-tabs-bar />
+      @if (compact()) {
+        <app-mobile-top-bar
+          [viewMode]="editor.viewMode()"
+          [hasOutline]="editor.headings().length > 0"
+          (viewModeChange)="editor.setViewMode($event)"
+        />
+      } @else {
+        <app-tabs-bar />
+      }
       <div class="app-body">
         <!-- Zen mode: the sidebar floats over the page, tucked away on the left edge -->
-        @if (zenMode()) {
+        @if (compact()) {
+          @if (compactLayout.drawerOpen()) {
+            <div class="drawer-veil" (click)="compactLayout.setDrawer(false)"></div>
+          }
+          <!-- Always there: it owns the menus and the dialogs of the notes -->
+          <app-sidebar [class.drawer-open]="compactLayout.drawerOpen()" />
+        } @else if (zenMode()) {
           <app-zen-sidebar />
         } @else if (sidebarVisible()) {
           <app-sidebar />
@@ -78,6 +96,16 @@ import { findSampleNotesToGather } from './core/utils/sample-notes.util';
           }
         </div>
       </div>
+      @if (compact()) {
+        @if (activeNoteId() === null) {
+          <button type="button" class="new-note-fab" [attr.aria-label]="i18n.t('common.newNote')" (click)="createNote()">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        }
+        @if (compactLayout.tabsOpen()) {
+          <app-mobile-tabs />
+        }
+      }
       <app-palette />
       <app-settings />
       @if (updateDialog(); as dialog) {
@@ -178,6 +206,10 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly collectionSync = inject(CollectionSyncService);
   protected readonly toasts = inject(ToastService);
 
+  protected readonly compactLayout = inject(CompactLayoutService);
+  protected readonly compact = this.compactLayout.compact;
+  private readonly backButton = inject(BackButtonService);
+
   readonly activeNoteId = this.tabsService.activeNoteId;
   readonly wideMode = this.layoutService.wideMode;
   readonly sidebarVisible = this.sidebarState.visible;
@@ -218,6 +250,15 @@ export class AppComponent implements OnInit, OnDestroy {
       const onTop = this.zenMode() && this.settingsService.settings().zenAlwaysOnTop;
       void this.bridge.setAlwaysOnTop(onTop);
     });
+
+    // Opening a note on a phone brings it to the front: the drawer and the pages over it close
+    effect(() => {
+      this.tabsService.openings();
+      if (this.compact()) {
+        untracked(() => this.compactLayout.closeOverlays());
+      }
+    });
+    this.backButton.start();
   }
 
   async ngOnInit(): Promise<void> {
@@ -355,8 +396,9 @@ export class AppComponent implements OnInit, OnDestroy {
 
   }
 
-  private async createNote(): Promise<void> {
-    const note = await this.notesService.create();
+  protected async createNote(): Promise<void> {
+    // From the page of a folder, a phone creates the note in it
+    const note = await this.notesService.create(this.compact() ? this.sidebarState.selectedFolderId() ?? undefined : undefined);
     this.tabsService.openNewNote(note.id, note.title);
   }
 }

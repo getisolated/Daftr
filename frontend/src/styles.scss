@@ -1,3 +1,5 @@
+@use 'styles/compact';
+
 // ── Theme tokens ──────────────────────────────────────────────────────────────
 // Dark is the default (no attribute yet = dark); `data-theme` is set on <html> by ThemeService and,
 // before Angular boots, by the inline script of index.html. To add a theme: copy a block below and register it

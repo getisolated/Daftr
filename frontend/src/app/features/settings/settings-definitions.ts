@@ -1,3 +1,4 @@
+import type { AppCapabilitiesDto } from '../../core/bindings/AppCapabilitiesDto';
 import { LANGUAGES } from '../../core/i18n/language.model';
 import { TranslationParams, Translator } from '../../core/i18n/translate';
 import { TranslationKey } from '../../core/i18n/translations';
@@ -32,6 +33,10 @@ export interface SettingDefinition {
   options?: SettingOption[];
   /** Platforms where the setting applies; absent = every platform. */
   platforms?: Platform[];
+  /** What the platform must be able to do for the setting to make sense. */
+  requires?: keyof AppCapabilitiesDto;
+  /** No effect with the layout of a phone. */
+  wideOnly?: boolean;
   /** Shown but never reset from here: the value belongs to the main process, or the entry has no value of its own. */
   fixed?: boolean;
   /** Informational entry: its key is not an AppSettings key. */
@@ -72,6 +77,7 @@ const APP_SHORTCUT_DEFINITIONS: SettingDefinition[] = APP_SHORTCUTS.map(shortcut
   titleParams: shortcut.labelParams,
   descriptionKey: 'settings.shortcut.description' as const,
   control: 'shortcut' as const,
+  requires: 'windowControls' as const,
 }));
 
 export const SETTING_DEFINITIONS: SettingDefinition[] = [
@@ -85,6 +91,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
   },
   {
     key: 'launchAtStartup',
+    requires: 'launchAtStartup',
     categoryKey: 'settings.category.general',
     titleKey: 'settings.launchAtStartup.title',
     descriptionKey: 'settings.launchAtStartup.description',
@@ -100,6 +107,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
   },
   {
     key: 'autoUpdate',
+    requires: 'updates',
     categoryKey: 'settings.category.general',
     titleKey: 'settings.autoUpdate.title',
     descriptionKey: 'settings.autoUpdate.description',
@@ -134,6 +142,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
   },
   {
     key: 'zenAlwaysOnTop',
+    requires: 'windowControls',
     categoryKey: 'settings.category.appearance',
     titleKey: 'settings.zenAlwaysOnTop.title',
     descriptionKey: 'settings.zenAlwaysOnTop.description',
@@ -173,6 +182,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
   },
   {
     key: 'showOutline',
+    wideOnly: true,
     categoryKey: 'settings.category.editor',
     titleKey: 'settings.showOutline.title',
     descriptionKey: 'settings.showOutline.description',
@@ -187,6 +197,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
   },
   {
     key: 'hideScrollbar',
+    wideOnly: true,
     categoryKey: 'settings.category.editor',
     titleKey: 'settings.hideScrollbar.title',
     descriptionKey: 'settings.hideScrollbar.description',
@@ -215,6 +226,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
   },
   {
     key: 'formattingBarMode',
+    wideOnly: true,
     categoryKey: 'settings.category.formattingBar',
     titleKey: 'settings.formattingBarMode.title',
     descriptionKey: 'settings.formattingBarMode.description',
@@ -226,6 +238,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
   },
   {
     key: 'formattingBarStyle',
+    wideOnly: true,
     categoryKey: 'settings.category.formattingBar',
     titleKey: 'settings.formattingBarStyle.title',
     descriptionKey: 'settings.formattingBarStyle.description',
@@ -237,6 +250,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
   },
   {
     key: 'formattingBarPosition',
+    wideOnly: true,
     categoryKey: 'settings.category.formattingBar',
     titleKey: 'settings.formattingBarPosition.title',
     descriptionKey: 'settings.formattingBarPosition.description',
@@ -250,6 +264,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
   },
   {
     key: 'collectionsExclude',
+    requires: 'collections',
     categoryKey: 'settings.category.collections',
     titleKey: 'settings.collectionsExclude.title',
     descriptionKey: 'settings.collectionsExclude.description',
@@ -257,6 +272,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
   },
   {
     key: 'globalShortcut',
+    requires: 'quickNote',
     categoryKey: 'settings.category.globalShortcut',
     titleKey: 'settings.globalShortcut.title',
     descriptionKey: 'settings.globalShortcut.description',
@@ -264,6 +280,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
   },
   {
     key: 'shortcutMode',
+    requires: 'quickNote',
     categoryKey: 'settings.category.globalShortcut',
     titleKey: 'settings.shortcutMode.title',
     descriptionKey: 'settings.shortcutMode.description',
@@ -275,6 +292,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
   },
   {
     key: 'overlayWidth',
+    requires: 'quickNote',
     categoryKey: 'settings.category.overlay',
     titleKey: 'settings.overlayWidth.title',
     descriptionKey: 'settings.overlayWidth.description',
@@ -285,6 +303,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
   },
   {
     key: 'overlayHeight',
+    requires: 'quickNote',
     categoryKey: 'settings.category.overlay',
     titleKey: 'settings.overlayHeight.title',
     descriptionKey: 'settings.overlayHeight.description',
@@ -295,6 +314,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
   },
   {
     key: 'enterToSend',
+    requires: 'quickNote',
     categoryKey: 'settings.category.overlay',
     titleKey: 'settings.enterToSend.title',
     descriptionKey: 'settings.enterToSend.description',
@@ -302,6 +322,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
   },
   {
     key: 'mcpEnabled',
+    requires: 'mcp',
     categoryKey: 'settings.category.mcp',
     titleKey: 'settings.mcpEnabled.title',
     descriptionKey: 'settings.mcpEnabled.description',
@@ -309,6 +330,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
   },
   {
     key: 'mcpPort',
+    requires: 'mcp',
     categoryKey: 'settings.category.mcp',
     titleKey: 'settings.mcpPort.title',
     descriptionKey: 'settings.mcpPort.description',
@@ -319,6 +341,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
   },
   {
     key: 'mcpToken',
+    requires: 'mcp',
     categoryKey: 'settings.category.mcp',
     titleKey: 'settings.mcpToken.title',
     descriptionKey: 'settings.mcpToken.description',
@@ -327,6 +350,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
   },
   {
     key: 'mcpConnection',
+    requires: 'mcp',
     categoryKey: 'settings.category.mcp',
     titleKey: 'settings.mcpConnection.title',
     descriptionKey: 'settings.mcpConnection.description',
@@ -368,6 +392,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
   },
   {
     key: 'receivedCollectionsFolder',
+    requires: 'collections',
     categoryKey: 'sync.settings.category',
     titleKey: 'csync.settings.receivedFolder.title',
     descriptionKey: 'csync.settings.receivedFolder.description',
@@ -389,6 +414,11 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
 /** Definitions that apply to `platform` (those without `platforms` apply everywhere). */
 export function definitionsForPlatform(definitions: SettingDefinition[], platform: Platform): SettingDefinition[] {
   return definitions.filter(def => !def.platforms || def.platforms.includes(platform));
+}
+
+/** Definitions of what this device can do, without those that only act on a wide layout when it is `compact`. */
+export function definitionsForDevice(definitions: SettingDefinition[], can: AppCapabilitiesDto, compact: boolean): SettingDefinition[] {
+  return definitions.filter(def => (!def.requires || can[def.requires]) && !(compact && def.wideOnly));
 }
 
 /** Case-insensitive match on the translated category, title, description or key; every word of the query must match. */
