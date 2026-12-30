@@ -141,7 +141,7 @@ Une requête refusée ne modifie rien. **Daftr n'interprète `revoked` que s'il 
 ```
 
 - Objets dont le `rev` dépasse `since`, par `rev` croissant, une seule fois chacun, dans leur dernière version.
-- Le serveur choisit la taille des pages. Si `more` est vrai, la page contient au moins un objet.
+- Le serveur choisit la taille des pages, 64 Mio au plus. Si `more` est vrai, la page contient au moins un objet.
 - `next` est le curseur suivant : le dernier `rev` de la page si `more` est vrai, sinon le dernier `rev` du coffre. Il est donc **inférieur à `since`** quand le coffre est revenu en arrière.
 
 ### 5.3 Obligations
@@ -197,7 +197,7 @@ La révocation change la clé du coffre **dans la même transaction** :
 
 ## 7. Prévu, pas encore spécifié en détail
 
-- `GET /share/{i}` (public, obligatoire) : page de partage, voir la [conception](conception-cloud.md), §5.6. Lot 6.
+- `GET /share/{i}` (public, obligatoire) : page de partage, voir la [conception](conception-cloud.md), §5.4. Lot 6.
 - `POST /vaults/{v}/live` : présence et coédition. Lot 7.
 
 ## 8. Vérifier un serveur

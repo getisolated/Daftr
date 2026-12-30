@@ -1,12 +1,12 @@
 # Synchronisation cloud
 
-- **Statut** : En revue (rien n'est implémenté)
+- **Statut** : Lots 1 et 2 implémentés, suite en attente d'accord
 - **Date** : 2026-12-30
 - **Auteur** : Dorian Thivolle
 
 Prolonge la synchronisation LAN des [notes](plan.md) et des [collections](collections.md), qui reste inchangée et cohabite avec le cloud.
 
-Les décisions du §13 ont été prises avec l'auteur. Les détails techniques des §4 à §9 (formats, dérivations, codes d'erreur) sont une proposition à relire avant le lot 1.
+Les décisions du §13 ont été prises avec l'auteur. Les §5 et §6 ont été relus et corrigés avant le lot 1 : les écarts avec la première version sont au §15.
 
 ## 1. Contexte et objectif
 
@@ -62,7 +62,7 @@ Il y a un coffre par profil, un par collection cloud et un par note partagée. P
 ### 3.3 Partage
 
 - **Le lien donne accès directement**, sans confirmation de l'hôte. Il est réutilisable et valable jusqu'à sa révocation. Toute personne qui l'obtient a l'accès.
-- Le lien copié est **toujours un lien `https://`** vers une page du serveur de l'hôte (§5.6), qui ouvre ensuite Daftr.
+- Le lien copié est **toujours un lien `https://`** vers une page du serveur de l'hôte (§5.4), qui ouvre ensuite Daftr.
 - Un élément peut avoir plusieurs liens, chacun avec un nom facultatif et un droit. Pour pouvoir retirer une seule personne, il faut lui créer son propre lien.
 - **Révoquer** : le lien ne marche plus et toutes les personnes entrées par lui perdent l'accès.
 - **Régénérer** : révocation, puis création d'un nouveau lien de même nom et de même droit.
@@ -110,22 +110,30 @@ Entrée de la barre latérale, visible dès que le cloud est configuré ou qu'un
 ## 4. Architecture
 
 ```
-app::cloud     : décisions pures (lots, conflits, états) + ports CloudStore, SecretStore, CloudTransport
-adapter-cloud  : NOUVELLE crate — client HTTP, chiffrement, moteur. Aucune dépendance à Tauri
-adapter-sqlite : impl CloudStore
-desktop/mobile : cycle de vie, commandes, événements, impl SecretStore
-frontend       : réglages, dossier Cloud, Partages, présence, coédition
+cloud-protocol    : contrat — identifiants, messages, cadrage. Sans réseau ni chiffrement   (fait)
+adapter-cloud     : chiffrement et client HTTP (fait), moteur (lot 3). Aucune dépendance à Tauri
+adapter-secrets   : impl SecretStore — coffre du système, repli sur fichier                 (fait)
+app::cloud        : décisions pures (lots, conflits, états) + ports CloudStore, CloudTransport
+app::ports        : port SecretStore                                                        (fait)
+adapter-sqlite    : impl CloudStore
+desktop/mobile    : cycle de vie, commandes, événements
+frontend          : réglages, dossier Cloud, Partages, présence, coédition
+
+cloud-test-server : serveur de test en mémoire, jamais livré                                (fait)
+cloud-conformance : suite de conformité, sur n'importe quel serveur                         (fait)
 ```
 
 - **`adapter-sync` garde son interdiction de sortir du LAN.** Tout le trafic Internet passe par `adapter-cloud`.
 - TLS par `rustls`, sans OpenSSL. `reqwest` et `rustls` sont déjà dans `Cargo.lock`.
-- `SecretStore` garde les jetons, la clé de récupération et les secrets des liens : coffre du système sur PC, avec repli sur un fichier à accès restreint ; Keystore sur Android.
+- `SecretStore` garde les jetons, la clé de récupération et les secrets des liens reçus : coffre du système sur PC, avec repli sur un fichier à accès restreint ; Keystore sur Android. Un coffre verrouillé est une erreur, jamais « secret absent ».
+- Certificats vérifiés par le système. Sur Android, l'application appelle `adapter_cloud::init_android` avant le premier client, et embarque le composant Kotlin de `rustls-platform-verifier`.
 - La fréquence est pilotée par l'application hôte (§8.3), pas par la crate.
 
 ### 4.1 Données locales ajoutées (base du profil)
 
 - `cloud_vaults` : identifiant, type, `epoch`, curseur de réception, dernier `seq` local envoyé, état.
-- `cloud_objects` : coffre, objet, dernier `rev` connu, empreinte de la version échangée.
+- `cloud_objects` : coffre, objet, dernier `rev` et dernier compteur d'écritures connus (§6), empreinte de la version échangée.
+- L'index est lui aussi un document CRDT : deux appareils peuvent créer un lien en même temps.
 - Nouveau document CRDT `cloud` : arborescence du dossier Cloud. Il est distinct de `space`, pour ne pas envoyer les noms des dossiers locaux au serveur.
 
 Une note a **un seul document CRDT**, transporté par le LAN et par le cloud. La recevoir deux fois ne change rien.
@@ -134,86 +142,47 @@ Pour une note partagée, le dossier, l'ordre, la couleur et les tags sont dans l
 
 ## 5. Contrat du serveur
 
-Préfixe : l'adresse configurée, suivie de `/v1`. **Seulement `GET` et `POST`**, car certains hébergements filtrent les autres verbes. HTTPS obligatoire, sauf pour `localhost` et les adresses de bouclage.
+La référence, route par route, est dans [contrat-cloud.md](contrat-cloud.md). Cette section n'en garde que les choix.
 
-### 5.1 Routes
+- **Seulement `GET` et `POST`**, car certains hébergements filtrent les autres verbes. Tout `POST` est en `multipart/form-data`, avec au plus un fichier : cela évite les limites de certains hébergements.
+- Jetons `Authorization: Bearer`. Le serveur n'en garde que l'empreinte. Ils sont tirés ou dérivés par Daftr, qui n'envoie que l'empreinte à la création : une création dont la réponse s'est perdue peut être renvoyée.
+- Un serveur peut héberger plusieurs **comptes**, un par jeton d'installation. Deux profils peuvent partager un compte : chacun a ses coffres, et ne lit pas le nom des appareils de l'autre.
 
-| Route | Accès | Rôle |
-|---|---|---|
-| `GET /info` | public | version du protocole, tailles maximales, options (`websocket`) |
-| `GET /devices`, `POST /devices`, `POST /devices/{id}/revoke` | propriétaire | appareils cloud, un jeton chacun |
-| `POST /pairings` et `/pairings/{i}/…` | §7 | liaison d'un appareil |
-| `POST /vaults` | propriétaire | créer un coffre |
-| `POST /vaults/{v}/delete` | propriétaire | supprimer un coffre |
-| `GET /vaults/{v}/changes?since=<rev>` | lecture | objets modifiés depuis le curseur, paginés |
-| `POST /vaults/{v}/objects` | modification | envoyer un lot d'objets |
-| `GET /vaults/{v}/keyring` | lecture | trousseau chiffré pour l'accès utilisé |
-| `POST /vaults/{v}/links`, `POST /vaults/{v}/links/{i}/revoke` | propriétaire | créer, révoquer un lien |
-| `GET /share/{i}` | public | **obligatoire** : page web d'un lien de partage (§5.6) |
-| `GET /vaults/{v}/members`, `POST /vaults/{v}/join`, `POST /vaults/{v}/leave` | selon l'accès | personnes entrées par un lien |
-| `POST /vaults/{v}/live` | lecture | présence et coédition (§9) |
+### 5.1 Envoi et réception
 
-Authentification : `Authorization: Bearer <jeton>`. Le serveur ne garde que l'empreinte des jetons.
+- Le serveur garde la dernière version de chaque objet. L'écriture a lieu seulement si `base` est le `rev` actuel. Sinon, le client relit `changes`, fusionne et renvoie.
+- Chaque envoi porte l'`epoch` et la `generation` connus. S'ils ont changé, rien n'est écrit.
+- **Le serveur ne connaît pas les suppressions.** C'est une version chiffrée comme une autre, qu'il ne peut donc pas inventer.
+- `changes` rend les objets modifiés depuis un curseur, par `rev` croissant et par pages.
 
-### 5.2 Envoi d'objets
+### 5.2 Retour en arrière du serveur
 
-`multipart/form-data`, un champ JSON `manifest` et un fichier `data` qui contient les octets des objets bout à bout. Un seul fichier par requête évite les limites de certains hébergements sur le nombre de fichiers.
+`epoch` est une valeur aléatoire créée avec le coffre, à renouveler après une restauration de sauvegarde. Quand elle change, ou quand `next` est inférieur au curseur :
 
-```json
-{
-  "generation": 3,
-  "items": [
-    { "id": "9f2c…", "base": 41, "offset": 0, "length": 812 },
-    { "id": "b07e…", "base": 17, "deleted": true }
-  ]
-}
-```
+1. le client reprend une réception complète, **sans déduire aucune suppression** ;
+2. pour les collections, il **oublie les bases connues** : une ancienne version restaurée donne une copie en conflit, au lieu d'écraser le fichier plus récent du PC ;
+3. il renvoie ce qui manque au serveur.
 
-Réponse, un résultat par objet :
+### 5.3 Réaction aux erreurs
 
-```json
-{ "results": [ { "id": "9f2c…", "status": "ok", "rev": 58 },
-               { "id": "b07e…", "status": "conflict", "rev": 52 } ] }
-```
+| Code | Réaction de Daftr |
+|---|---|
+| `unauthorized` | « Jeton refusé », synchronisation en pause |
+| `forbidden` | droit insuffisant, passage en lecture seule |
+| `not_found` | « Introuvable sur le serveur », **rien n'est effacé** |
+| `revoked` | seul cas qui efface le cache d'une note reçue |
+| `epoch_changed` | §5.2 |
+| `stale_key` | relire le trousseau, rechiffrer, renvoyer |
+| `links_changed` | relire l'index et les liens, recommencer la révocation |
+| `too_large` | objet ignoré et signalé |
+| `rate_limited` | attente de `Retry-After` |
+| `quota_exceeded` | « Espace du serveur plein », envoi en pause ; les suppressions passent encore |
 
-- `base` est le dernier `rev` connu, `0` pour un nouvel objet. L'écriture a lieu seulement si `base` est le `rev` actuel.
-- Sur `conflict`, le client reçoit la version actuelle, fusionne et renvoie.
-- Une `generation` inférieure à celle du coffre est refusée (`stale_key`) : le client relit le trousseau.
+- Une panne réseau, une erreur 5xx ou une réponse illisible entraîne une nouvelle tentative espacée, de 30 s à 10 min.
+- `revoked` ne compte que s'il est écrit dans le format du contrat : la page `410` d'un hébergeur est une panne, elle n'efface rien.
+- Un **appareil** révoqué reçoit `unauthorized` et non `revoked` : ses notes locales restent.
 
-### 5.3 Réception
-
-`changes` répond en `application/octet-stream` : longueur du manifeste (4 octets, gros-boutiste), manifeste JSON, puis octets des objets.
-
-```json
-{ "epoch": "c1…", "next": 58, "more": false,
-  "items": [ { "id": "9f2c…", "rev": 58, "offset": 0, "length": 812 } ] }
-```
-
-### 5.4 Obligations du serveur
-
-1. `rev` est un compteur **par coffre**, strictement croissant, attribué dans l'ordre de validation des transactions. Un lecteur ne doit jamais voir 58 avant que 57 soit lisible.
-2. Il garde la dernière version de chaque objet et les marqueurs de suppression, sans limite de durée.
-3. `epoch` est une valeur aléatoire créée avec le coffre. Elle doit changer après une restauration de sauvegarde. Le client refait alors une synchronisation complète, **sans déduire aucune suppression**.
-4. Il contrôle les droits : un lien en lecture ne peut pas écrire.
-5. Il limite les essais sur les liens et les liaisons.
-
-### 5.5 Erreurs
-
-Format : `{ "error": { "code", "message" } }`.
-
-| Statut | Code | Réaction de Daftr |
-|---|---|---|
-| 401 | `unauthorized` | « Jeton refusé », synchronisation en pause |
-| 403 | `forbidden` | droit insuffisant, passage en lecture seule |
-| 404 | `not_found` | « Introuvable sur le serveur », **rien n'est effacé** |
-| 410 | `revoked` | seul cas qui efface le cache d'une note reçue |
-| 413 | `too_large` | objet ignoré et signalé |
-| 429 | `rate_limited` | attente de `Retry-After` |
-| 507 | `quota_exceeded` | « Espace du serveur plein », envoi en pause |
-
-Une panne réseau ou une erreur 5xx entraîne une nouvelle tentative espacée, de 30 s à 10 min.
-
-### 5.6 Page de partage
+### 5.4 Page de partage
 
 Le serveur **doit** fournir cette page : c'est elle que l'invité ouvre, comme pour un partage Google Drive. Elle ne montre jamais le contenu, car seul Daftr peut le déchiffrer.
 
@@ -240,25 +209,37 @@ Un serveur `localhost` donne un lien `http://`, réservé aux tests sur la même
 
 Tout est chiffré de bout en bout. Le serveur ne voit ni contenu, ni titre, ni chemin, ni nom de personne. Il voit les tailles, les dates, le nombre d'objets et quel accès utilise quel coffre.
 
-- **Clé de récupération** : 32 octets aléatoires, créée à l'activation. La clé et l'identifiant du coffre du profil en sont dérivés (HKDF-SHA-256).
+- **Clé de récupération** : 32 octets aléatoires, créée à l'activation. On en dérive (HKDF-SHA-256) l'identifiant du coffre du profil et la clé qui ouvre les trousseaux du propriétaire.
+  - Elle s'écrit en 14 groupes de 4 caractères, sans lettres ambiguës, avec un contrôle qui détecte une faute de frappe.
   - Elle est affichée à l'activation, avec confirmation de sauvegarde, puis à la demande.
   - Si le profil a un mot de passe maître, il est exigé avant l'affichage. Il verrouille l'interface, il ne chiffre pas la base.
   - Tous les appareils et cette clé perdus : les données sont irrécupérables.
-- **Clé de coffre** : aléatoire pour chaque collection et chaque note partagée, gardée dans l'index.
-- **Objet** : version (1 octet), génération (4 octets), nonce (24 octets), puis XChaCha20-Poly1305. Données associées : coffre, identifiant de l'objet, génération.
-- **Identifiant d'objet** : HMAC-SHA-256 de `note:<uuid>`, `file:<chemin>`, `cloud` ou `index`, avec une clé propre au coffre et fixe.
+- **Clé de coffre** : aléatoire pour chaque coffre, celui du profil compris.
+- **Trousseau** : toutes les générations de la clé du coffre, plus la clé des identifiants, qui ne change jamais. Il est déposé chiffré sur le serveur, une fois pour le propriétaire et une fois par lien. Les anciennes générations restent utiles : les objets ne sont pas rechiffrés d'un coup.
+- **Index** : liste des coffres, et secrets des liens créés, nécessaires pour redéposer les trousseaux. Un lien est **écrit dans l'index avant d'être créé** sur le serveur.
+- **Objet** : version (1 octet), génération (4 octets), compteur d'écritures (8 octets), nonce (24 octets), puis XChaCha20-Poly1305. Données associées : coffre, identifiant de l'objet, version, génération et compteur.
+  - Le compteur augmente à chaque écriture de l'objet. S'il recule, ou s'il n'a pas bougé alors que le contenu est différent, le serveur a resservi une ancienne version : elle est traitée sans base connue, donc jamais écrite par-dessus un fichier.
+- **Identifiant d'objet** : HMAC-SHA-256 de `note:<uuid>`, `file:<chemin>`, `cloud` ou `index`, avec la clé des identifiants du coffre.
 - **Lien** : il contient un secret `k`, que ni Daftr ni la page de partage n'envoient au serveur. On en dérive un jeton d'accès, et une clé qui déchiffre le trousseau déposé pour ce lien.
+- Les formats exacts sont figés par des vecteurs de test, calculés par une implémentation indépendante ([`crypto/tests.rs`](../../src-tauri/crates/adapter-cloud/src/crypto/tests.rs)).
 
-**Révocation d'un lien** :
-1. le serveur refuse aussitôt le lien ;
-2. l'hôte crée une nouvelle clé de coffre (génération suivante) ;
-3. il redépose le trousseau pour chaque lien restant, dont il garde le secret dans l'index.
+**Révocation d'un lien**, en une seule requête que le serveur applique entièrement ou pas du tout :
+- les liens révoqués sont refusés aussitôt ;
+- la clé du coffre passe à la génération suivante ;
+- le trousseau du propriétaire et celui de chaque lien restant sont remplacés.
+
+S'il manque le trousseau d'un lien (un autre appareil vient d'en créer un), le serveur refuse et Daftr recommence avec l'index à jour. « Arrêter le partage » révoque tous les liens en une fois.
 
 Les anciens objets ne sont pas rechiffrés d'un coup : la personne révoquée y avait déjà eu accès. Ils le sont à leur prochaine modification.
 
 **Note reçue** : le trousseau n'est jamais écrit sur le disque. Il est redemandé à chaque session et gardé en mémoire. Sans réponse du serveur, le cache reste donc illisible. Les modifications non envoyées sont gardées chiffrées, et partent à la réouverture.
 
-**Limites acceptées** : un serveur malveillant peut servir une ancienne version (Daftr refuse un `rev` inférieur au dernier connu) ou retenir des données. Révoquer un appareil lui retire son jeton, mais ne change pas la clé de récupération.
+**Limites acceptées** :
+- Un serveur malveillant peut retenir des données, ou montrer une ancienne version à un appareil qui ne connaît pas encore l'objet.
+- Le droit « lecture » est contrôlé par le serveur seul : un invité en lecture possède la clé du coffre. S'il s'entend avec le serveur, il peut écrire.
+- De même, une personne révoquée connaît les anciennes clés : seul le serveur l'empêche de relire les objets pas encore modifiés depuis.
+- Révoquer un appareil lui retire son jeton, mais ne change pas la clé de récupération.
+- Le jeton d'installation reste valable tant que l'administrateur du serveur ne le change pas.
 
 ## 7. Liaison d'un appareil
 
@@ -269,7 +250,7 @@ sequenceDiagram
     participant P as PC
     P->>S: crée une liaison (i), renouvelée toutes les 30 s
     P-->>T: QR code (adresse, i, k)
-    T->>S: clé publique et nom, authentifiés par k
+    T->>S: clé publique et nom, chiffrés avec k
     S->>P: demande reçue
     P->>P: « Pixel 8 veut accéder au cloud du profil Perso »
     P->>S: configuration chiffrée pour ce téléphone
@@ -280,6 +261,8 @@ sequenceDiagram
 - Le QR change toutes les 30 s, et reste accepté 30 s de plus. Il ne contient **ni jeton ni clé de récupération**.
 - L'utilisateur autorise ou refuse sur le PC. Le téléphone affiche « Confirmez sur votre PC », puis gère les cas refusé, expiré et hors ligne.
 - La configuration est chiffrée avec une clé issue d'un échange X25519 et de `k`. Le serveur ne peut donc ni la lire ni se substituer au téléphone.
+- Le téléphone s'authentifie avec un jeton dérivé de `k` : connaître `i` ne suffit pas.
+- **Deux demandes différentes** sur la même liaison la bloquent définitivement : quelqu'un d'autre a vu le QR code. Le PC en affiche un nouveau.
 - Chaque appareil a son jeton, révocable dans « Appareils cloud ».
 - **PC distant** : même mécanisme avec un lien à coller, valable 10 min et à usage unique.
 - **Aucun appareil lié disponible** : saisie de l'adresse, du jeton et de la clé de récupération.
@@ -291,7 +274,7 @@ daftr://cloud/link?v=1&s=<adresse>&i=<identifiant>&k=<secret>
 daftr://cloud/invite?v=1&t=<note|collection>&s=<adresse>&i=<identifiant>&k=<secret>
 ```
 
-- `daftr://cloud/invite` n'est jamais le lien copié : la page de partage le construit (§5.6). Daftr accepte aussi le lien `https://` collé.
+- `daftr://cloud/invite` n'est jamais le lien copié : la page de partage le construit (§5.4). Daftr accepte aussi le lien `https://` collé.
 - `s` est encodé URL. `i` (16 octets) et `k` (32 octets) sont en base64url sans remplissage.
 - `v` inconnu : « Mettez Daftr à jour ». Paramètre inconnu : ignoré.
 - `k` n'est jamais écrit dans un journal.
@@ -306,12 +289,12 @@ daftr://cloud/invite?v=1&t=<note|collection>&s=<adresse>&i=<identifiant>&k=<secr
 2. Envoyer les documents dont le `seq` local dépasse le dernier envoyé.
 3. En cas de conflit : recevoir, fusionner (CRDT), renvoyer.
 
-Une suppression de note est une information du CRDT. Un objet effacé du serveur signifie « sortie du cloud », ce qui est différent.
+Une suppression de note est une information du CRDT. Un objet « supprimé » du coffre (§5.1) signifie « sortie du cloud », ce qui est différent.
 
 ### 8.2 Collections
 
 - Le cloud est traité comme un appareil : la dernière version échangée sert de base à la fusion à trois voies.
-- Un fichier supprimé devient un marqueur sur le serveur. Une modification gagne toujours sur une suppression.
+- Un fichier supprimé devient une version « supprimé », chiffrée (§5.1). Une modification gagne toujours sur une suppression.
 - **Dossier absent ou illisible : aucune suppression n'est jamais déduite.** La collection passe en « stockage indisponible ».
 
 ### 8.3 Fréquence
@@ -398,7 +381,7 @@ Le contrat doit pouvoir être respecté sur un hébergement mutualisé courant, 
 11. « Copier le lien » donne un lien `https://` cliquable dans une messagerie. L'invité sans serveur configuré accède à l'élément, et à rien d'autre.
 12. Le secret d'un lien n'apparaît dans aucune requête reçue par le serveur.
 
-Tests à écrire : suite de conformité du contrat, lancée sur le serveur de test et utilisable sur n'importe quel serveur ; `proptest` de convergence avec LAN et cloud mélangés ; droits, révocation et changement de génération.
+Fait : suite de conformité du contrat, lancée sur le serveur de test et utilisable sur n'importe quel serveur. À écrire : `proptest` de convergence avec LAN et cloud mélangés ; droits, révocation et changement de génération.
 
 ## 12. Lots
 
@@ -457,6 +440,29 @@ Sur au moins un hébergement mutualisé (OVH, par exemple) :
 
 Côté Daftr :
 
-- [ ] Vérification des certificats par `reqwest` et `rustls-platform-verifier` sur Android.
+- [ ] Vérification des certificats par `rustls-platform-verifier` sur Android : compile (arm64), pas encore exécutée.
+- [ ] Keystore d'Android, Trousseau de macOS et Secret Service de Linux : pas encore exécutés. Le coffre de Windows est testé.
 - [ ] `y-codemirror.next` avec un clavier virtuel et la composition de mots.
-- [ ] Coffres système : crate à choisir et surcoût du binaire.
+- [x] Coffres système : `keyring-core` et un magasin par plateforme.
+- [ ] Surcoût du binaire, à mesurer quand `desktop` utilisera ces crates (lot 3).
+
+## 15. Corrections apportées avant le lot 1
+
+Défauts trouvés à la relecture des §5 et §6. Aucune décision du §13 n'est remise en cause.
+
+| # | Défaut de la première version | Correction |
+|---|---|---|
+| 1 | Aucune route pour changer la clé ou redéposer les trousseaux. En trois étapes, une coupure laissait les autres invités sans clé | révocation, nouvelle génération et trousseaux dans une seule requête |
+| 2 | Le serveur pouvait inventer un marqueur de suppression, donc faire effacer des fichiers (sans corbeille sur mobile) | suppression = version chiffrée et authentifiée |
+| 3 | Après une restauration, un `rev` réutilisé laissait écraser une version jamais lue | `epoch` contrôlé à chaque envoi |
+| 4 | Après une restauration, une ancienne version pouvait remplacer un fichier plus récent sur le PC | bases oubliées quand `epoch` change |
+| 5 | « Refuser un `rev` inférieur » ne protège pas : c'est le serveur qui attribue les `rev` | compteur d'écritures authentifié dans chaque objet |
+| 6 | L'invité connaissait son lien, mais pas le coffre à ouvrir | `GET /access` |
+| 7 | Les personnes d'un même lien partagent un jeton : l'une pouvait faire « quitter » une autre | identifiant personnel secret, liste réservée au propriétaire |
+| 8 | Un `410` d'un hébergeur aurait effacé une note reçue | code exigé dans le format du contrat |
+| 9 | Une photo du QR code permettait de se présenter à la place du téléphone | deuxième demande : liaison bloquée |
+| 10 | Serveur plein : une suppression pouvait être refusée | une version qui ne grossit pas l'objet passe toujours |
+| 11 | Le nom des appareils arrivait en clair | nom chiffré |
+| 12 | Clé du coffre du profil dérivée, les autres aléatoires : deux mécanismes | toutes aléatoires, un seul trousseau |
+
+**À trancher au lot 3** : afficher un même code court sur le téléphone et sur le PC pendant la liaison. Le n° 9 bloque deux demandes concurrentes, mais pas quelqu'un qui scanne la photo **avant** que le vrai téléphone ne le fasse, avec un nom crédible.

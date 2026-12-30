@@ -243,6 +243,11 @@ src-tauri/                   # Rust workspace
     adapter-password/        # Master passwords of the profiles: salted Argon2id hashes
     adapter-mcp/             # Local MCP server (rmcp, Streamable HTTP on 127.0.0.1, bearer token): the AI tools on notes
     adapter-print/           # PDF export: a hidden window prints the page natively (WKWebView / WebView2), the only `unsafe` code
+    adapter-secrets/         # Cloud secrets: system vault (Windows, macOS, Linux, Android), restricted files as a fallback
+    adapter-cloud/           # Cloud sync: end-to-end encryption and HTTP client (not wired to the app yet)
+    cloud-protocol/          # Cloud server contract (docs/sync/contrat-cloud.md): identifiers, messages, framing
+    cloud-test-server/       # In-memory cloud server for tests, never shipped
+    cloud-conformance/       # Conformance suite, runs against any cloud server
     presentation/            # DTOs exported to TypeScript (ts-rs), IPC errors, event names
     desktop/                 # Tauri shell: IPC commands, main + overlay windows, tray, global shortcut, autostart, updater
       tauri.conf.json        # Bundle, updater endpoint and public key, NSIS hook (removes the Everything Note versions)
