@@ -16,6 +16,8 @@ export class SettingsService implements OnDestroy {
   private readonly unsubscribers: (() => void)[];
 
   readonly settings = this._settings.asReadonly();
+  /** Resolves once the settings are read, or could not be. */
+  readonly ready: Promise<void>;
   readonly isOpen = this._isOpen.asReadonly();
   /** False until the main process answered: before that, `settings` only holds the defaults. */
   readonly loaded = this._loaded.asReadonly();
@@ -25,7 +27,7 @@ export class SettingsService implements OnDestroy {
   readonly appShortcuts = computed(() => resolveAppShortcuts(this._settings().appShortcuts, this.platform));
 
   constructor() {
-    this.load();
+    this.ready = this.load().catch((error: unknown) => console.error('[Settings] Load failed:', error));
     // Keeps every window in sync (e.g. the overlay picks up "Enter to send" changed from the main app)
     this.unsubscribers = [
       this.bridge.onSettingsChanged(settings => this._settings.set(settings)),

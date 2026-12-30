@@ -2,11 +2,12 @@
 
 use std::path::Path;
 
+use super::image_host::normalize_image_host;
 use super::{
     AppSettings, FormattingBarMode, FormattingBarPosition, FormattingBarStyle, LineBreaks,
     MAX_RECEIVED_FOLDER_BYTES, MCP_MAX_PORT, MCP_MIN_PORT, OVERLAY_MAX_HEIGHT, OVERLAY_MAX_WIDTH,
-    OVERLAY_MIN_HEIGHT, OVERLAY_MIN_WIDTH, RawPosition, RawSettings, SYNC_MAX_PORT, SYNC_MIN_PORT,
-    ShortcutMode, ThemeId, ThemeKind, ThemePreference, is_mcp_token,
+    OVERLAY_MIN_HEIGHT, OVERLAY_MIN_WIDTH, RawPosition, RawSettings, RemoteImages, SYNC_MAX_PORT,
+    SYNC_MIN_PORT, ShortcutMode, ThemeId, ThemeKind, ThemePreference, is_mcp_token,
 };
 use crate::i18n::Language;
 use crate::overlay::Position;
@@ -15,6 +16,7 @@ use crate::text::round_half_up;
 
 const MAX_EXCLUDES: usize = 100;
 const MAX_EXCLUDE_LENGTH: usize = 100;
+const MAX_IMAGE_HOSTS: usize = 100;
 const MAX_APP_SHORTCUTS: usize = 100;
 const MAX_SHORTCUT_ID_LENGTH: usize = 64;
 const MAX_ACCELERATOR_LENGTH: usize = 64;
@@ -58,6 +60,15 @@ fn apply_general(raw: &RawSettings, settings: &mut AppSettings) {
     settings.collections_exclude = excludes(
         raw.collections_exclude.as_deref(),
         &settings.collections_exclude,
+    );
+    settings.remote_images = parsed(
+        &raw.remote_images,
+        RemoteImages::parse,
+        settings.remote_images,
+    );
+    settings.remote_images_allowed = image_hosts(
+        raw.remote_images_allowed.as_deref(),
+        &settings.remote_images_allowed,
     );
 }
 
@@ -121,6 +132,7 @@ fn apply_editor(raw: &RawSettings, settings: &mut AppSettings) {
     settings.hide_scrollbar = raw.hide_scrollbar.unwrap_or(settings.hide_scrollbar);
     settings.open_in_preview = raw.open_in_preview.unwrap_or(settings.open_in_preview);
     settings.temporary_tabs = raw.temporary_tabs.unwrap_or(settings.temporary_tabs);
+    settings.show_tags = raw.show_tags.unwrap_or(settings.show_tags);
     settings.zen_always_on_top = raw.zen_always_on_top.unwrap_or(settings.zen_always_on_top);
 }
 
@@ -251,6 +263,25 @@ fn excludes(value: Option<&[Option<String>]>, fallback: &[String]) -> Vec<String
     }
     names.truncate(MAX_EXCLUDES);
     names
+}
+
+fn image_hosts(value: Option<&[Option<String>]>, fallback: &[String]) -> Vec<String> {
+    let Some(items) = value else {
+        return fallback.to_vec();
+    };
+    let mut hosts: Vec<String> = Vec::new();
+
+    for host in items
+        .iter()
+        .flatten()
+        .filter_map(|item| normalize_image_host(item))
+    {
+        if !hosts.contains(&host) {
+            hosts.push(host);
+        }
+    }
+    hosts.truncate(MAX_IMAGE_HOSTS);
+    hosts
 }
 
 fn position(value: RawPosition, fallback: Option<Position>) -> Option<Position> {

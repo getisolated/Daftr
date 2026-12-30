@@ -57,6 +57,8 @@ table { display: table; width: auto; overflow: visible; }
 export interface HtmlDocumentOptions {
   /** Adds the print stylesheet, for a PDF export. */
   print?: boolean;
+  /** Content-Security-Policy of the page, when Daftr itself loads it (PDF export). */
+  policy?: string;
 }
 
 function escapeHtml(text: string): string {
@@ -72,6 +74,7 @@ export function buildHtmlDocument(title: string, bodyHtml: string, language: Lan
     `<html lang="${language}">`,
     '<head>',
     '<meta charset="utf-8">',
+    ...(options.policy ? [`<meta http-equiv="Content-Security-Policy" content="${escapeHtml(options.policy)}">`] : []),
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<title>${escapeHtml(title)}</title>`,
     `<style>${css}</style>`,

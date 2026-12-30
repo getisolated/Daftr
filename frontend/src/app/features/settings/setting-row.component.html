@@ -99,6 +99,15 @@
         }
       </button>
     }
+    @case ('updateCheck') {
+      <app-update-check />
+    }
+    @case ('imagePolicy') {
+      <app-image-policy-setting part="choice" />
+    }
+    @case ('imageSites') {
+      <app-image-policy-setting part="sites" />
+    }
     @case ('mcpToken') {
       <app-mcp-settings part="token" />
     }

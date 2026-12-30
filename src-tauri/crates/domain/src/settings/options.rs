@@ -45,6 +45,18 @@ text_enum! {
 }
 
 text_enum! {
+    /// Images d'Internet que les notes peuvent charger (les images locales le sont toujours).
+    pub enum RemoteImages {
+        /// Toutes.
+        All => "all",
+        /// Aucune.
+        None => "none",
+        /// Celles des sites de la liste blanche.
+        AllowList => "allowList",
+    }
+}
+
+text_enum! {
     /// Stratégie de détection des retours à la ligne dans l'aperçu markdown.
     pub enum LineBreaks {
         /// Norme markdown : une ligne vide, ou deux espaces en fin de ligne, pour un retour à la ligne.

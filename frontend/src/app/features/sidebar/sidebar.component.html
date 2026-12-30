@@ -178,7 +178,7 @@
 <app-section-splitter key="collections" />
 <app-collections-section />
 
-@if (tags().length > 0) {
+@if (showTags() && tags().length > 0) {
   <app-section-splitter key="tags" />
   <div class="section tags-section" [class.open]="tagsExpanded()">
     <button class="section-header" (click)="toggleTags()">

@@ -20,6 +20,8 @@ use crate::state::desktop;
 const CHECK_INTERVAL: Duration = Duration::from_secs(60 * 60);
 /// Une vérification échouée (hors ligne, GitHub indisponible) est retentée plus tôt.
 const RETRY_DELAY: Duration = Duration::from_secs(10 * 60);
+/// Au-delà, une vérification demandée par l'utilisateur est déclarée échouée.
+const CHECK_TIMEOUT: Duration = Duration::from_secs(20);
 
 /// Mise à jour trouvée et installeur téléchargé.
 #[derive(Default)]
@@ -70,23 +72,41 @@ fn check_forever(app: &AppHandle) {
 }
 
 async fn check(app: &AppHandle) -> anyhow::Result<()> {
+    if find(app).await?.is_some() && desktop(app).services.settings.current().auto_update {
+        prepare_download(app).await;
+    }
+    Ok(())
+}
+
+/// Vérification demandée par l'utilisateur. En mode automatique, le téléchargement suit en
+/// arrière-plan : la réponse ne l'attend pas.
+pub async fn check_now(app: &AppHandle) -> anyhow::Result<Option<UpdateInfoDto>> {
+    let found = tokio::time::timeout(CHECK_TIMEOUT, find(app))
+        .await
+        .context("délai dépassé")??;
+    // Un build de développement ne doit pas s'installer par-dessus l'app à sa fermeture
+    if found.is_some() && !cfg!(debug_assertions) {
+        on_auto_update_changed(app);
+    }
+    Ok(found)
+}
+
+/// Lit le manifeste ; garde et annonce la mise à jour trouvée. `None` : l'app est à jour.
+async fn find(app: &AppHandle) -> anyhow::Result<Option<UpdateInfoDto>> {
     let found = app
         .updater()?
         .check()
         .await
         .context("lecture du manifeste")?;
     let Some(update) = found else {
-        return Ok(());
+        return Ok(None);
     };
     let (info, is_new) = remember(app, update);
 
     if is_new {
-        emit_all(app, UPDATE_AVAILABLE, info);
+        emit_all(app, UPDATE_AVAILABLE, info.clone());
     }
-    if desktop(app).services.settings.current().auto_update {
-        prepare_download(app).await;
-    }
-    Ok(())
+    Ok(Some(info))
 }
 
 /// Garde la mise à jour trouvée ; rend ce qu'en voit le renderer et si la version est nouvelle.

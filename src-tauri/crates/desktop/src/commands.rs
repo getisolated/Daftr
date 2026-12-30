@@ -86,6 +86,7 @@ pub fn handler() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         mcp::mcp_regenerate_token,
         export::export_save,
         updates::update_get_info,
+        updates::update_check,
         updates::update_apply,
         shell::shell_open_external,
         clipboard::clipboard_read_text,

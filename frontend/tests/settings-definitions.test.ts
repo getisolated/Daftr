@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS } from '../src/app/core/models/settings.model';
 import { translate } from '../src/app/core/i18n/translate';
 import { Translator } from '../src/app/core/i18n/translate';
 import { SETTINGS_AREAS, areaOfCategory, sectionsOfArea } from '../src/app/features/settings/settings-areas';
-import { SETTING_DEFINITIONS, definitionsForPlatform, definitionsInEffect, filterSettings, groupByCategory, settingOptions, settingTitle } from '../src/app/features/settings/settings-definitions';
+import { SETTING_DEFINITIONS, definitionsForPlatform, definitionsInEffect, filterSettings, groupByCategory, searchableDefinitions, settingOptions, settingTitle } from '../src/app/features/settings/settings-definitions';
 
 const en: Translator = (key, params) => translate('en', key, params);
 const fr: Translator = (key, params) => translate('fr', key, params);
@@ -48,6 +48,18 @@ describe('definitionsInEffect', () => {
   const keysWith = (patch: Partial<typeof DEFAULT_SETTINGS>): string[] =>
     definitionsInEffect(SETTING_DEFINITIONS, { ...DEFAULT_SETTINGS, ...patch }).map(d => d.key);
 
+  it('shows the allowed sites only with the allow list, in the search too', () => {
+    const searchable = (remoteImages: 'all' | 'allowList'): string[] =>
+      searchableDefinitions(SETTING_DEFINITIONS, { ...DEFAULT_SETTINGS, remoteImages }).map(d => d.key);
+
+    expect(keysWith({ remoteImages: 'all' })).not.toContain('remoteImagesAllowed');
+    expect(keysWith({ remoteImages: 'none' })).not.toContain('remoteImagesAllowed');
+    expect(keysWith({ remoteImages: 'allowList' })).toContain('remoteImagesAllowed');
+    expect(searchable('all')).not.toContain('remoteImagesAllowed');
+    expect(searchable('all')).toContain('mcpPort');
+    expect(searchable('allowList')).toContain('remoteImagesAllowed');
+  });
+
   it('shows the preferred themes only when the theme follows the system', () => {
     expect(keysWith({ theme: 'system' })).toEqual(expect.arrayContaining(['preferredDarkTheme', 'preferredLightTheme']));
     expect(keysWith({ theme: 'dark' })).not.toContain('preferredDarkTheme');
@@ -83,13 +95,13 @@ describe('SETTINGS_AREAS', () => {
 describe('groupByCategory', () => {
   it('groups by category in declaration order', () => {
     const sections = groupByCategory(SETTING_DEFINITIONS, en);
-    expect(sections.map(s => s.category)).toEqual(['General', 'Appearance', 'Editor', 'Formatting Bar', 'Collections', 'Global Shortcut', 'Quick Note Overlay', 'AI (MCP)', 'Sync', 'Application', 'View', 'Editor', 'Tabs']);
-    expect(sections[6]?.settings.map(d => d.key)).toEqual(['overlayWidth', 'overlayHeight', 'enterToSend']);
-    expect(sections[8]?.settings.map(d => d.key)).toEqual(['syncStatus', 'syncDeviceName', 'syncPaused', 'syncScreen', 'receivedCollectionsFolder', 'syncPort']);
+    expect(sections.map(s => s.category)).toEqual(['General', 'Security', 'Appearance', 'Editor', 'Formatting Bar', 'Collections', 'Global Shortcut', 'Quick Note Overlay', 'AI (MCP)', 'Sync', 'Application', 'View', 'Editor', 'Tabs']);
+    expect(sections[7]?.settings.map(d => d.key)).toEqual(['overlayWidth', 'overlayHeight', 'enterToSend']);
+    expect(sections[9]?.settings.map(d => d.key)).toEqual(['syncStatus', 'syncDeviceName', 'syncPaused', 'syncScreen', 'receivedCollectionsFolder', 'syncPort']);
   });
 
   it('groups on the translated category names', () => {
-    expect(groupByCategory(SETTING_DEFINITIONS, fr).slice(0, 2).map(s => s.category)).toEqual(['Général', 'Apparence']);
+    expect(groupByCategory(SETTING_DEFINITIONS, fr).slice(0, 2).map(s => s.category)).toEqual(['Général', 'Sécurité']);
   });
 
   it('returns no section for no setting', () => {

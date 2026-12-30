@@ -10,6 +10,7 @@ import { DesktopBridgeService } from './desktop-bridge.service';
 import { FoldersService } from './folders.service';
 import { NotesService } from './notes.service';
 import { PlatformService } from './platform.service';
+import { imagePolicy, imageSources } from '../utils/image-policy.util';
 import { isPdfExportAvailable } from '../utils/export-menu.util';
 
 /** Format of the files of an archive export. */
@@ -146,7 +147,10 @@ export class NoteExportService {
     try {
       await highlightCodeBlocks(container);
       await renderMermaidBlocks(container, false);
-      return buildHtmlDocument(this.titleOf(note), container.innerHTML, this.i18n.language(), { print });
+      // An exported HTML page leaves Daftr; the page of a PDF is loaded by it, under the same rule as the preview
+      const sources = print ? imageSources(this.settingsService.settings()) : null;
+      const policy = sources ? imagePolicy(sources) : undefined;
+      return buildHtmlDocument(this.titleOf(note), container.innerHTML, this.i18n.language(), { print, policy });
     } finally {
       container.remove();
     }

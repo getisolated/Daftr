@@ -12,9 +12,11 @@ import { SegmentedComponent } from '../../shared/ui/segmented.component';
 import { ToggleComponent } from '../../shared/ui/toggle.component';
 import { CollectionFolderSettingComponent } from '../sync/collection-folder-setting.component';
 import { SyncSettingsComponent } from '../sync/sync-settings.component';
+import { ImagePolicySettingComponent } from './image-policy-setting.component';
 import { McpSettingsComponent } from './mcp-settings.component';
 import { SettingControl, SettingDefinition, settingDescription, settingOptions, settingTitle, withSendShortcut } from './settings-definitions';
 import { ThemePickerComponent } from './theme-picker.component';
+import { UpdateCheckComponent } from './update-check.component';
 
 /** Small controls, at the end of the line of the title; the others take the whole width below it. */
 const INLINE_CONTROLS: readonly SettingControl[] = ['checkbox', 'number', 'shortcut'];
@@ -24,8 +26,8 @@ const INLINE_CONTROLS: readonly SettingControl[] = ['checkbox', 'number', 'short
   selector: 'app-setting-row',
   standalone: true,
   imports: [
-    ChipListComponent, CollectionFolderSettingComponent, McpSettingsComponent, SegmentedComponent, SyncSettingsComponent, ThemePickerComponent,
-    ToggleComponent,
+    ChipListComponent, CollectionFolderSettingComponent, ImagePolicySettingComponent, McpSettingsComponent, SegmentedComponent,
+    SyncSettingsComponent, ThemePickerComponent, ToggleComponent, UpdateCheckComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.inline]': 'inline()' },

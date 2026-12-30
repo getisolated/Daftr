@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal } from '@angular/core';
 
 import {
   DropPlacement,
@@ -152,7 +152,18 @@ export class SidebarComponent {
     return [...all].sort((a, b) => a.localeCompare(b));
   });
 
+  /** Setting `showTags`. */
+  protected readonly showTags = computed(() => this.settings.settings().showTags);
   protected readonly tagsExpanded = signal(true);
+
+  constructor() {
+    // Hidden tags cannot be unselected: the filter of the home page goes with them
+    effect(() => {
+      if (!this.showTags()) {
+        this.state.setActiveTag(null);
+      }
+    });
+  }
 
   // ── Inline rename / creation ───────────────────────────────────────────────
   protected readonly editingFolderId = signal<number | null>(null);

@@ -6,7 +6,9 @@ import { SettingsService } from '../../core/services/settings.service';
 import { DaftrLogotypeComponent } from '../../shared/ui/brand.component';
 import { SettingRowComponent } from './setting-row.component';
 import { SETTINGS_AREAS, SettingsAreaId, areaOfCategory, sectionsOfArea } from './settings-areas';
-import { SETTING_DEFINITIONS, definitionsForPlatform, definitionsInEffect, filterSettings, withSendShortcut } from './settings-definitions';
+import {
+  SETTING_DEFINITIONS, definitionsForPlatform, definitionsInEffect, filterSettings, searchableDefinitions, withSendShortcut,
+} from './settings-definitions';
 
 /**
  * Settings, in a panel beside the page: the notes stay visible and usable, so every change is judged on the spot.
@@ -43,7 +45,10 @@ export class SettingsComponent {
   protected readonly version = signal<string | null>(null);
 
   /** The search also finds the settings hidden because the one they depend on is off. */
-  private readonly found = computed(() => filterSettings(this.definitions, this.query(), this.searchTranslator));
+  private readonly found = computed(() => {
+    const definitions = searchableDefinitions(this.definitions, this.settingsService.settings());
+    return filterSettings(definitions, this.query(), this.searchTranslator);
+  });
   /** What the panel lists: the current area, or every area with a result. */
   protected readonly groups = computed(() => {
     const searching = this.searching();

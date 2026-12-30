@@ -9,7 +9,7 @@ import type { Platform } from '../../core/services/platform.service';
 
 export type SettingControl =
   | 'checkbox' | 'number' | 'slider' | 'segmented' | 'theme' | 'shortcut' | 'list' | 'mcpToken' | 'mcpConnection'
-  | 'syncStatus' | 'syncDeviceName' | 'syncScreen' | 'receivedFolder';
+  | 'updateCheck' | 'imagePolicy' | 'imageSites' | 'syncStatus' | 'syncDeviceName' | 'syncScreen' | 'receivedFolder';
 
 /** Option of a choice setting ('segmented', 'theme'): a translated `labelKey`, or a literal `label` that is never translated (a language named in itself). */
 export interface SettingOption {
@@ -36,6 +36,8 @@ export interface SettingDefinition {
   platforms?: Platform[];
   /** The setting only has an effect while another one holds this value: it is hidden the rest of the time. */
   dependsOn?: { key: keyof AppSettings; value: unknown };
+  /** With `dependsOn`: the search does not show it either while it has no effect. */
+  hiddenFromSearch?: boolean;
   /** Shown but never reset from here: the value belongs to the main process, or the entry has no value of its own. */
   fixed?: boolean;
   /** Informational entry: its key is not an AppSettings key. */
@@ -130,6 +132,31 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
     control: 'checkbox',
   },
   {
+    key: 'updateCheck',
+    categoryKey: 'settings.category.general',
+    titleKey: 'settings.updateCheck.title',
+    descriptionKey: 'settings.updateCheck.description',
+    control: 'updateCheck',
+    fixed: true,
+    panel: true,
+  },
+  {
+    key: 'remoteImages',
+    categoryKey: 'settings.category.security',
+    titleKey: 'settings.remoteImages.title',
+    descriptionKey: 'settings.remoteImages.description',
+    control: 'imagePolicy',
+  },
+  {
+    key: 'remoteImagesAllowed',
+    categoryKey: 'settings.category.security',
+    titleKey: 'settings.remoteImagesAllowed.title',
+    descriptionKey: 'settings.remoteImagesAllowed.description',
+    control: 'imageSites',
+    dependsOn: { key: 'remoteImages', value: 'allowList' },
+    hiddenFromSearch: true,
+  },
+  {
     key: 'theme',
     categoryKey: 'settings.category.appearance',
     titleKey: 'settings.theme.title',
@@ -157,6 +184,13 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
     control: 'theme',
     dependsOn: { key: 'theme', value: 'system' },
     options: themeOptionsOfKind('light'),
+  },
+  {
+    key: 'showTags',
+    categoryKey: 'settings.category.appearance',
+    titleKey: 'settings.showTags.title',
+    descriptionKey: 'settings.showTags.description',
+    control: 'checkbox',
   },
   {
     key: 'zenAlwaysOnTop',
@@ -426,6 +460,12 @@ export function definitionsForPlatform(definitions: SettingDefinition[], platfor
 /** Definitions worth showing with these settings: those depending on another setting need its value. */
 export function definitionsInEffect(definitions: SettingDefinition[], settings: AppSettings): SettingDefinition[] {
   return definitions.filter(def => !def.dependsOn || settings[def.dependsOn.key] === def.dependsOn.value);
+}
+
+/** Definitions the search looks into: also those without effect for now, unless they ask to stay hidden. */
+export function searchableDefinitions(definitions: SettingDefinition[], settings: AppSettings): SettingDefinition[] {
+  const inEffect = new Set(definitionsInEffect(definitions, settings));
+  return definitions.filter(def => !def.hiddenFromSearch || inEffect.has(def));
 }
 
 /** Lower case without accents: "theme" finds « Thème ». */
