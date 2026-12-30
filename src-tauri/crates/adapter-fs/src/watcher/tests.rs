@@ -105,6 +105,57 @@ fn reports_changed_markdown_files() {
     );
 }
 
+/// Chemins d'images signalés jusqu'à ce que `expected` en fasse partie.
+fn wait_for_image(events: &Receiver<CollectionEvent>, expected: &str) -> Vec<String> {
+    loop {
+        if let CollectionEvent::ImagesChanged { paths, .. } = next(events)
+            && paths.iter().any(|path| path == expected)
+        {
+            return paths;
+        }
+    }
+}
+
+#[test]
+fn reports_images_added_modified_and_removed() {
+    let (directory, root) = folder_with(&[("PA/1_cours.md", "![f](fig.jpg)")]);
+    let image = directory.path().join("PA/fig.jpg");
+    let (watcher, events) = start();
+    watcher.watch(&root, CollectionKind::Folder);
+    next(&events);
+
+    std::fs::write(&image, "one").unwrap();
+    assert_eq!(wait_for_image(&events, "PA/fig.jpg"), ["PA/fig.jpg"]);
+
+    std::thread::sleep(Duration::from_millis(600));
+    while events.try_recv().is_ok() {}
+    std::fs::write(&image, "two").unwrap();
+    wait_for_image(&events, "PA/fig.jpg");
+
+    std::fs::remove_file(&image).unwrap();
+    wait_for_image(&events, "PA/fig.jpg");
+}
+
+#[test]
+fn reports_the_images_of_a_folder_created_or_moved_in_later() {
+    let (directory, root) = folder_with(&[("a.md", "")]);
+    let (outside, _) = folder_with(&[("figures/b.png", "")]);
+    let (watcher, events) = start();
+    watcher.watch(&root, CollectionKind::Folder);
+    next(&events);
+
+    std::fs::create_dir(directory.path().join("img")).unwrap();
+    std::fs::write(directory.path().join("img/a.png"), "").unwrap();
+    wait_for_image(&events, "img/a.png");
+
+    std::fs::rename(
+        outside.path().join("figures"),
+        directory.path().join("figures"),
+    )
+    .unwrap();
+    wait_for_image(&events, "figures");
+}
+
 #[test]
 fn searches_names_and_contents_then_finishes() {
     let (_directory, root) = folder_with(&[("guide.md", "nothing"), ("other.md", "see the GUIDE")]);

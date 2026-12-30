@@ -8,6 +8,7 @@ import { findRanges, rankInBlock } from '../../shared/markdown/preview-find';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { LinkStatus } from '../../core/utils/note-paths.util';
 import { headingSlug, linkAnchor } from '../../core/utils/heading-anchor.util';
+import { ImageRevisions, reloadImages } from '../../core/utils/collection-images.util';
 import { findActiveHeading, headingBlockIndexes } from '../../core/utils/outline-tracking.util';
 import { ImageResolver, createMarkdownRenderer, renderMarkdown } from '../../shared/markdown/markdown-renderer';
 import { highlightCodeBlocks, renderMermaidBlocks } from '../../shared/markdown/preview-enhancers';
@@ -49,6 +50,8 @@ export class MarkdownPreviewComponent {
   readonly linkStatus = input<(target: string) => LinkStatus>(() => 'note');
   /** Rewrites the image addresses (relative images of a collection file); `null` keeps them as written. */
   readonly resolveImage = input<ImageResolver | null>(null);
+  /** Images changed on disk: loaded again in place, the rest of the page (and its scroll) stays. */
+  readonly imageRevisions = input<ImageRevisions | null>(null);
   /** The editor scrolled (side by side): the preview follows. */
   readonly scrollRequest = input<PreviewScrollRequest | null>(null);
   /** The search of the find panel, highlighted in the rendering; `null` while the panel is closed. */
@@ -102,6 +105,14 @@ export class MarkdownPreviewComponent {
     afterRenderEffect(() => {
       this.html();
       this.paintFind(this.find());
+    });
+
+    afterRenderEffect(() => {
+      const revisions = this.imageRevisions();
+
+      if (revisions) {
+        reloadImages(this.host.nativeElement.querySelectorAll('img'), revisions);
+      }
     });
 
     afterRenderEffect(() => {
