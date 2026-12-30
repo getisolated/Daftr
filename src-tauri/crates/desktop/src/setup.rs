@@ -8,10 +8,12 @@ use adapter_fs::{
 };
 use adapter_mcp::RandomSecrets;
 use adapter_password::Argon2Hasher;
+#[cfg(desktop)]
 use adapter_print::WebviewPdfRenderer;
 use adapter_sync::{AddrPolicy, EngineConfig, MdnsDiscovery};
 use anyhow::Context;
 use app::export::ExportService;
+use app::ports::PdfRenderer;
 use app::profiles::{ProfilePorts, ProfilesService};
 use app::settings::SettingsService;
 use domain::sync::{DeviceKind, DeviceName};
@@ -19,10 +21,16 @@ use presentation::Services;
 use presentation::data::ActiveData;
 use tauri::{App, AppHandle, Manager, async_runtime};
 
-use crate::state::{DesktopState, desktop};
+use crate::state::DesktopState;
+#[cfg(desktop)]
+use crate::state::desktop;
 use crate::sync::{SyncSetup, SyncState, WindowSyncEvents, default_device_name};
-use crate::windows::{main_window, overlay};
-use crate::{data_dir, mcp, profiles, shortcut, startup, tray, updater};
+use crate::windows::main_window;
+#[cfg(desktop)]
+use crate::windows::overlay;
+use crate::{data_dir, profiles};
+#[cfg(desktop)]
+use crate::{mcp, shortcut, startup, tray, updater};
 
 /// Sous-dossier des Documents où arrivent par défaut les collections reçues.
 const RECEIVED_FOLDER_NAME: &str = "Daftr";
@@ -65,11 +73,31 @@ fn build_services(app: &AppHandle, directory: &Path) -> Services {
         data: ActiveData::default(),
         profiles: Arc::new(profiles),
         settings,
-        export: ExportService::new(
-            Arc::new(DiskExportWriter),
-            Arc::new(WebviewPdfRenderer::new(app.clone())),
-        ),
+        export: ExportService::new(Arc::new(DiskExportWriter), pdf_renderer(app)),
     }
+}
+
+#[cfg(desktop)]
+fn pdf_renderer(app: &AppHandle) -> Arc<dyn PdfRenderer> {
+    Arc::new(WebviewPdfRenderer::new(app.clone()))
+}
+
+/// Pas d'export PDF sur mobile.
+#[cfg(mobile)]
+fn pdf_renderer(_app: &AppHandle) -> Arc<dyn PdfRenderer> {
+    struct Unavailable;
+    impl PdfRenderer for Unavailable {
+        fn render(
+            &self,
+            _pages: &[String],
+            _rendered: &mut dyn FnMut(usize),
+        ) -> app::AppResult<Vec<Vec<u8>>> {
+            Err(app::AppError::file_system(
+                "PDF export is not available on mobile",
+            ))
+        }
+    }
+    Arc::new(Unavailable)
 }
 
 /// Le moteur de synchronisation, arrêté : l'identité de l'appareil est chargée (créée au
@@ -106,6 +134,7 @@ fn documents_folder(app: &AppHandle, fallback: &Path) -> std::path::PathBuf {
         .unwrap_or_else(|_| fallback.to_path_buf())
 }
 
+#[cfg(desktop)]
 fn start_windows(app: &AppHandle) -> anyhow::Result<()> {
     let settings = desktop(app).services.settings.current();
 
@@ -118,7 +147,19 @@ fn start_windows(app: &AppHandle) -> anyhow::Result<()> {
     Ok(())
 }
 
+#[cfg(mobile)]
+fn start_windows(app: &AppHandle) -> anyhow::Result<()> {
+    main_window::create(app).context("fenêtre principale")?;
+    Ok(())
+}
+
+#[cfg(mobile)]
+fn start_background(app: &AppHandle) {
+    crate::sync::start(app);
+}
+
 /// Ce qui peut attendre que la fenêtre soit là.
+#[cfg(desktop)]
 fn start_background(app: &AppHandle) {
     let settings = desktop(app).services.settings.current();
 

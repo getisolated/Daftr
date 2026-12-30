@@ -47,7 +47,7 @@ Consulter, écrire et synchroniser ses notes depuis un téléphone Android, avec
 | Plugins | `updater`, `single-instance`, `global-shortcut`, `autostart` : aucun support mobile | Dépendances et code sous `cfg(desktop)` |
 | Fenêtres | `tray`, `menu`, `overlay`, `acrylic`, `shortcut`, `startup`, `updater`, `open_args` | `cfg(desktop)` ; `DesktopState` et `settings_effects` suivent ; fenêtre principale mobile sans décorations ni géométrie |
 | Cycle de vie | [lifecycle.rs](../../src-tauri/crates/desktop/src/lifecycle.rs) empêche la sortie sans tray | Sortie normale sur mobile ; au retour au premier plan : `network_changed` puis `sync_now` |
-| Corbeille | [disk.rs](../../src-tauri/crates/adapter-fs/src/disk.rs) appelle `trash::delete` : ne compile pas sur Android | Dépendance par cible ; refus typé sur mobile en V1 |
+| Corbeille | [disk.rs](../../src-tauri/crates/adapter-fs/src/disk.rs) appelle `trash::delete` : ne compile pas sur Android | Dépendance par cible ; suppression définitive sur mobile (sert aussi à supprimer un profil, les collections y étant désactivées) |
 | Export | `into_path()` échoue sur une URI `content://` | Écriture par `tauri-plugin-fs` sur mobile ; PDF masqué |
 | Nom et type de l'appareil | `/etc/hostname` et batterie : inadaptés | Nom du modèle, `DeviceKind::Phone`. Une version antérieure lit un type inconnu comme `Unknown` : protocole inchangé |
 | Collections | Un PC pourrait proposer une collection au téléphone | Ne pas annoncer `FEATURE_COLLECTIONS` sur mobile ; vérifier que le PC désactive alors l'interrupteur |
@@ -72,6 +72,7 @@ Consulter, écrire et synchroniser ses notes depuis un téléphone Android, avec
 | Clic droit | Notes, dossiers, onglets, accueil | Appui long commun, menu affiché en feuille basse |
 | Glisser-déposer | HTML5 `draggable` dans l'arbre et les onglets, en conflit avec l'appui long | Désactivé au toucher ; « Déplacer vers… » existe déjà |
 | Sélection multiple | `Ctrl` / `Maj` + clic | Mode sélection depuis le menu d'appui long |
+| Ouverture d'une note | Barre latérale et fenêtres restent ouvertes par-dessus | Sur mobile, ouvrir une note ferme la barre latérale, les menus et les fenêtres, sauf si elle est ouverte exprès depuis l'une d'elles |
 | Dialogues | Réglages, synchronisation et palette conçus pour une grande fenêtre | Plein écran sous 720 px, une colonne |
 | Liens dans l'éditeur | `Ctrl` + clic | Toucher en aperçu ; action « Ouvrir le lien » en édition |
 | Graphe | Molette et souris | Pincement et déplacement à un doigt |
@@ -128,7 +129,7 @@ Conçue dans une autre discussion, pas encore consignée dans le dépôt : serve
 
 ## 6. Lots
 
-Une branche et une PR par lot. Les lots 1 et 3 ne changent rien de visible sur PC.
+Une seule branche (`NF/feat/mobile-261230`) et une seule PR pour tout le mode mobile, avec au moins un commit par lot. Les lots 1 et 3 ne changent rien de visible sur PC.
 
 | Lot | Contenu | Dépend de | Taille |
 |---|---|---|---|
@@ -136,7 +137,7 @@ Une branche et une PR par lot. Les lots 1 et 3 ne changent rien de visible sur P
 | **1. Socle Rust** | lib + bin, `cfg(desktop)`, plugins par cible, corbeille, cycle de vie, `app_capabilities` | 0 | L |
 | **2. Projet Android** | `gen/android` versionné, manifeste, icônes, sauvegarde désactivée, job CI de compilation | 1 | M |
 | **3. Socle front** | Service de plateforme, `dvh` et zones sûres, appui long, feuille basse, fonctions absentes masquées | 1 | M |
-| **4. Navigation mobile** | Coquille étroite, tiroir, liste des onglets, bouton retour, dialogues plein écran, sélection multiple | 3 | L |
+| **4. Navigation mobile** | Coquille étroite, tiroir refermé à l'ouverture d'une note, liste des onglets, bouton retour, dialogues plein écran, sélection multiple | 3 | L |
 | **5. Éditeur mobile** | Barre au-dessus du clavier, liens, tableaux, aperçu, vidage des sauvegardes, graphe tactile | 4 | L |
 | **6. Synchronisation LAN** | Découverte, permissions, reprise au premier plan, scan du QR code, `DeviceKind::Phone` | 2, 4 | L |
 | **7. Bêta Android** | Export, clé de signature, APK dans la release, avis de nouvelle version avec lien vers la page, README | 5, 6 | M |

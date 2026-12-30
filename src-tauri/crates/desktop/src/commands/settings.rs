@@ -5,9 +5,12 @@ use presentation::events::SETTINGS_CHANGED;
 use tauri::{AppHandle, WebviewWindow};
 
 use crate::events::emit_except;
+use crate::settings_effects;
+#[cfg(desktop)]
+use crate::shortcut;
 use crate::state::desktop;
+#[cfg(desktop)]
 use crate::windows::overlay;
-use crate::{settings_effects, shortcut};
 
 #[tauri::command]
 pub async fn settings_get(app: AppHandle) -> SettingsDto {
@@ -23,14 +26,17 @@ pub async fn settings_set(
     patch: serde_json::Value,
 ) -> SettingsUpdateResultDto {
     let service = &desktop(&app).services.settings;
-    let before = service.current();
     let candidate = presentation::settings::candidate(service, &patch);
-    let physical_key = candidate.global_shortcut_physical_key.as_deref();
 
-    if !candidate.same_global_shortcut(&before)
-        && !shortcut::register(&app, &candidate.global_shortcut, physical_key)
+    #[cfg(desktop)]
     {
-        return SettingsUpdateResultDto::shortcut_unavailable(&before);
+        let before = service.current();
+        let physical_key = candidate.global_shortcut_physical_key.as_deref();
+        if !candidate.same_global_shortcut(&before)
+            && !shortcut::register(&app, &candidate.global_shortcut, physical_key)
+        {
+            return SettingsUpdateResultDto::shortcut_unavailable(&before);
+        }
     }
     let change = service.commit(candidate);
 
@@ -46,5 +52,8 @@ pub async fn settings_set(
 
 #[tauri::command]
 pub async fn overlay_hide(app: AppHandle) {
+    #[cfg(desktop)]
     overlay::hide(&app);
+    #[cfg(mobile)]
+    let _ = app;
 }

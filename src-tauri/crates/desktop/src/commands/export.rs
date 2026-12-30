@@ -2,11 +2,15 @@
 
 use app::AppError;
 use domain::export::ExportKind;
+#[cfg(desktop)]
 use domain::i18n::{MessageKey, message};
 use presentation::dto::ExportProgressDto;
 use presentation::events::EXPORT_PROGRESS;
 use presentation::{IpcError, IpcResult, export};
-use tauri::{AppHandle, Manager, WebviewWindow};
+#[cfg(desktop)]
+use tauri::Manager;
+use tauri::{AppHandle, WebviewWindow};
+#[cfg(desktop)]
 use tauri_plugin_dialog::DialogExt;
 
 use crate::events::emit_to;
@@ -52,6 +56,18 @@ pub async fn export_save(
     .map_err(|error| IpcError::from(AppError::file_system(error)))?
 }
 
+/// Pas encore d'enregistrement sur mobile : le système y rend une URI, pas un chemin.
+#[cfg(mobile)]
+fn ask_destination(
+    _app: &AppHandle,
+    _window: &WebviewWindow,
+    _kind: ExportKind,
+    _title: &str,
+) -> Option<std::path::PathBuf> {
+    None
+}
+
+#[cfg(desktop)]
 fn ask_destination(
     app: &AppHandle,
     window: &WebviewWindow,

@@ -54,7 +54,7 @@ impl CollectionFiles for DiskFiles {
 }
 
 /// Corbeille de Windows (et de Linux) : appel par défaut du crate `trash`.
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "android", target_os = "ios")))]
 pub(crate) fn move_to_trash(path: &Path) -> Result<(), trash::Error> {
     trash::delete(path)
 }
@@ -71,6 +71,17 @@ pub(crate) fn move_to_trash(path: &Path) -> Result<(), trash::Error> {
     let mut context = TrashContext::new();
     context.set_delete_method(DeleteMethod::NsFileManager);
     context.delete(path)
+}
+
+/// Pas de corbeille sur mobile : la suppression est définitive (données d'un profil, dans le
+/// dossier privé de l'app).
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub(crate) fn move_to_trash(path: &Path) -> std::io::Result<()> {
+    if path.is_dir() {
+        std::fs::remove_dir_all(path)
+    } else {
+        std::fs::remove_file(path)
+    }
 }
 
 #[cfg(test)]

@@ -1,19 +1,39 @@
-//! Cycle de vie : rester dans le tray, quitter pour de bon.
+//! Cycle de vie : rester dans le tray et quitter pour de bon (bureau), revenir au premier
+//! plan (mobile).
 
 use tauri::{AppHandle, RunEvent};
 
+#[cfg(desktop)]
 use crate::state::desktop;
+use crate::sync;
+#[cfg(desktop)]
+use crate::updater;
 #[cfg(target_os = "macos")]
 use crate::{open_args, windows::main_window};
-use crate::{sync, updater};
 
 /// Quitte pour de bon (menu du tray, menu d'application de macOS).
+#[cfg(desktop)]
 pub fn quit(app: &AppHandle) {
     desktop(app).set_quitting();
     app.exit(0);
 }
 
+/// Événements de la boucle principale. En arrière-plan, le système gèle l'app et ses connexions
+/// tombent : au retour, l'appareil s'annonce de nouveau et rattrape son retard.
+#[cfg(mobile)]
+pub fn on_run_event(app: &AppHandle, event: RunEvent) {
+    match event {
+        RunEvent::WindowEvent {
+            event: tauri::WindowEvent::Resumed,
+            ..
+        } => sync::on_resumed(app),
+        RunEvent::Exit => sync::shutdown(app),
+        _ => {}
+    }
+}
+
 /// Événements de la boucle principale.
+#[cfg(desktop)]
 pub fn on_run_event(app: &AppHandle, event: RunEvent) {
     match event {
         // Sans fenêtre ouverte, l'app vit dans le tray : seule une sortie demandée (code

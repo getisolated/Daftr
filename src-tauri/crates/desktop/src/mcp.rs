@@ -54,7 +54,8 @@ async fn reconcile(app: &AppHandle) {
     let state = desktop(app);
     let mut server = state.mcp.server.lock().await;
     let settings = state.services.settings.current();
-    let wanted = settings.mcp_enabled.then(|| McpConfig {
+    // Pas de serveur sur mobile, quel que soit le réglage
+    let wanted = (cfg!(desktop) && settings.mcp_enabled).then(|| McpConfig {
         port: settings.mcp_port,
         token: settings.mcp_token.clone(),
     });

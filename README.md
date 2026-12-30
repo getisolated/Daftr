@@ -244,7 +244,7 @@ src-tauri/                   # Rust workspace
     adapter-mcp/             # Local MCP server (rmcp, Streamable HTTP on 127.0.0.1, bearer token): the AI tools on notes
     adapter-print/           # PDF export: a hidden window prints the page natively (WKWebView / WebView2), the only `unsafe` code
     presentation/            # DTOs exported to TypeScript (ts-rs), IPC errors, event names
-    desktop/                 # Tauri shell: IPC commands, main + overlay windows, tray, global shortcut, autostart, updater
+    desktop/                 # Tauri shell (library + desktop binary, `cfg(desktop)` / `cfg(mobile)`): IPC commands, main + overlay windows, tray, global shortcut, autostart, updater
       tauri.conf.json        # Bundle, updater endpoint and public key, NSIS hook (removes the Everything Note versions)
       tauri.macos.conf.json  # macOS overrides: DMG bundle, minimum macOS 13
       capabilities/          # Window permissions granted to the renderer

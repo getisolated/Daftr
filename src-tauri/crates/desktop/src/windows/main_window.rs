@@ -1,14 +1,18 @@
 //! Fenêtre principale.
 
 use domain::settings::{AppSettings, ThemeId};
+#[cfg(desktop)]
 use presentation::events::OPEN_SETTINGS;
+#[cfg(desktop)]
 use tauri::webview::PageLoadEvent;
 use tauri::window::Color;
-use tauri::{
-    AppHandle, Manager, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
-};
+use tauri::{AppHandle, Manager, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+#[cfg(desktop)]
+use tauri::{WindowEvent, Wry};
 
+#[cfg(desktop)]
 use crate::events::emit_to;
+#[cfg(desktop)]
 use crate::open_args;
 use crate::state::desktop;
 
@@ -26,6 +30,7 @@ const TRAFFIC_LIGHTS: tauri::LogicalPosition<f64> = tauri::LogicalPosition { x: 
 
 /// Crée la fenêtre, cachée jusqu'au chargement du renderer (`show` : la montrer alors ; un
 /// lancement au démarrage de Windows reste dans le tray).
+#[cfg(desktop)]
 pub fn create(app: &AppHandle, show: bool) -> tauri::Result<WebviewWindow> {
     let builder = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::App("index.html".into()))
         .title("Daftr")
@@ -45,8 +50,17 @@ pub fn create(app: &AppHandle, show: bool) -> tauri::Result<WebviewWindow> {
     Ok(window)
 }
 
+/// Crée la vue de l'app, plein écran.
+#[cfg(mobile)]
+pub fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+    let window =
+        WebviewWindowBuilder::new(app, MAIN, WebviewUrl::App("index.html".into())).build()?;
+    paint_theme_background(&window);
+    Ok(window)
+}
+
 /// Sans décorations : la barre d'onglets dessine les boutons de la fenêtre.
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(desktop, not(target_os = "macos")))]
 fn title_bar(
     builder: WebviewWindowBuilder<'_, Wry, AppHandle>,
 ) -> WebviewWindowBuilder<'_, Wry, AppHandle> {
@@ -67,6 +81,7 @@ fn title_bar(
 }
 
 /// Montre la fenêtre principale (la recrée si elle a été détruite).
+#[cfg(desktop)]
 pub fn show(app: &AppHandle) {
     let Some(window) = app.get_webview_window(MAIN) else {
         if let Err(error) = create(app, true) {
@@ -84,11 +99,13 @@ pub fn show(app: &AppHandle) {
 }
 
 /// Montre la fenêtre et ouvre ses réglages.
+#[cfg(desktop)]
 pub fn open_settings(app: &AppHandle) {
     show(app);
     emit_to(app, MAIN, OPEN_SETTINGS, ());
 }
 
+#[cfg(desktop)]
 fn on_page_load(window: &WebviewWindow, event: PageLoadEvent, show: bool) {
     if event != PageLoadEvent::Finished {
         return;
@@ -107,6 +124,7 @@ fn on_page_load(window: &WebviewWindow, event: PageLoadEvent, show: bool) {
 }
 
 /// Fermer la fenêtre la cache seulement : l'app vit dans le tray.
+#[cfg(desktop)]
 fn on_window_event(window: &WebviewWindow, event: &WindowEvent) {
     if let WindowEvent::CloseRequested { api, .. } = event
         && !desktop(window.app_handle()).is_quitting()

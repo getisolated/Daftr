@@ -4,6 +4,7 @@
 //! Les lignes de la base gardent leurs noms de colonnes (snake_case), comme à l'époque
 //! d'Electron ; le reste est en camelCase.
 
+mod capabilities;
 mod collection;
 mod collection_sync;
 mod folder;
@@ -14,6 +15,7 @@ mod settings;
 mod sync;
 mod update;
 
+pub use capabilities::AppCapabilitiesDto;
 pub use collection::{
     CollectionDto, CollectionEventDto, CollectionFileRefDto, CollectionGraphDto, CollectionNodeDto,
     FileMatchDto, GraphLinkDto, GraphNodeDto,
