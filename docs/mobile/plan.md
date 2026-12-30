@@ -188,6 +188,14 @@ La [PR #105](https://github.com/getisolated/Daftr/pull/105) ajoute un zoom sur P
 
 À trancher : réutiliser `zoomPercent` ou créer un réglage distinct.
 
+### Tableaux
+
+Sur mobile, l'appui long sur une cellule ouvre le menu du clic droit sur PC. La [PR #106](https://github.com/getisolated/Daftr/pull/106) complète ce menu (déplacer une ligne ou une colonne) et ajoute des boutons « + » autour du tableau. À faire une fois la PR fusionnée :
+
+- reprendre `tableMenu()` dans `contextMenuHandler` en gardant l'appui long natif dans le texte ;
+- tableau affiché en Markdown : l'appui long y sélectionne le texte, donc ouvrir le même menu par un bouton « ⋯ » de la barre de mise en forme ;
+- boutons « + » : 44 px au toucher, et retrait des doublons avec la barre (à trancher).
+
 ## 7. Critères d'acceptation de la V1
 
 - [ ] Une note modifiée sur le PC apparaît sur le téléphone ouvert, sur le même Wi-Fi, en moins de 5 s, et inversement.
