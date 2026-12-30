@@ -11,7 +11,7 @@ Consulter, écrire et synchroniser ses notes depuis un téléphone Android, avec
 
 **V1** : notes, dossiers, tags, recherche, éditeur et aperçu, graphe, profils et mot de passe maître, thèmes, synchronisation LAN des profils, appairage par scan du QR code, dossier Cloud, export Markdown et HTML.
 
-**Absent du mobile** : collections (§4), tray, overlay de note rapide, raccourci global, lancement au démarrage, serveur MCP, mode zen, mise à jour intégrée, association des fichiers `.md`.
+**Absent du mobile** : collections locales et LAN (les collections cloud arrivent aux lots 8 et 9, §4), tray, overlay de note rapide, raccourci global, lancement au démarrage, serveur MCP, mode zen, mise à jour intégrée, association des fichiers `.md`.
 
 **Reporté, sans date** : iOS, Google Play, export PDF, partage depuis une autre application vers Daftr, synchronisation en arrière-plan.
 
@@ -26,7 +26,7 @@ Consulter, écrire et synchroniser ses notes depuis un téléphone Android, avec
 | 5 | Synchronisation au premier plan seulement | Le système suspend l'application ; un service permanent coûte batterie et notification | Service Android de premier plan | Retenue |
 | 6 | Collections hors V1 | Pas de sélecteur de dossier sur mobile dans `tauri-plugin-dialog` ; le crate `trash` n'a pas d'implémentation Android ni iOS | Accès par SAF : un second adaptateur de fichiers complet | Remplacée par #8 |
 | 7 | Sauvegarde Android désactivée pour les données de l'app | Une restauration dupliquerait `sync/device.key`, donc l'identité de l'appareil, et enverrait les notes chez Google | Exclure seulement `sync/` | Retenue |
-| 8 | Collections désactivées entièrement sur mobile, interface et backend | Voir §4 | Dossiers du téléphone, ou copies dans le dossier privé de l'app | Retenue |
+| 8 | Collections désactivées entièrement sur mobile, interface et backend | Voir §4 | Dossiers du téléphone, ou copies dans le dossier privé de l'app | Remplacée par #17 |
 | 9 | Diffusion par GitHub Releases, Android seulement | Choix du 2026-12-30 | Google Play, iOS | Retenue |
 | 10 | Bêta avec la synchronisation LAN, version stable avec le cloud | La bêta valide l'interface et l'éditeur sans attendre le cloud | Attendre le cloud pour toute diffusion | Retenue |
 | 11 | Le PC affiche, sur demande, un QR code de liaison au cloud, renouvelé toutes les 30 s, puis confirme la liaison | Rien à taper sur le téléphone, et aucun secret durable dans le QR code | Saisie manuelle seule ; QR code contenant jeton et clé de récupération | Retenue (révisée le 2026-12-30) |
@@ -35,6 +35,7 @@ Consulter, écrire et synchroniser ses notes depuis un téléphone Android, avec
 | 14 | Les maquettes fixent l'apparence, jamais les données ni la logique | Ce sont de simples maquettes ; ce plan et la conception cloud décident du comportement | Maquettes comme spécification | Retenue |
 | 15 | Invitation par lien à accès direct, que l'hôte peut révoquer ou régénérer ; sans boîte « Invitations » | Pas de comptes ni d'annuaire à gérer ; fonctionne avec quelqu'un d'un autre serveur | Nom d'utilisateur ; usage unique ; confirmation par l'hôte | Retenue (révisée le 2026-12-30). Lien réutilisable jusqu'à sa révocation : interprétation à confirmer |
 | 16 | Clé de récupération réaffichable à la demande, après le mot de passe maître si le profil en a un | Indispensable à la saisie manuelle : le QR code ne la contient pas (#11) | Affichée une seule fois | Retenue |
+| 17 | Collections **cloud uniquement** sur mobile, en lecture et en écriture, hors ligne compris | Lire et modifier ses fichiers `.md` partout ; le dossier privé de l'app n'a pas le blocage des URI (§4) | Désactivation complète (#8) ; lecture seule | Retenue (2026-12-30) |
 
 ## 3. Écarts à combler
 
@@ -47,7 +48,7 @@ Consulter, écrire et synchroniser ses notes depuis un téléphone Android, avec
 | Plugins | `updater`, `single-instance`, `global-shortcut`, `autostart` : aucun support mobile | Dépendances et code sous `cfg(desktop)` |
 | Fenêtres | `tray`, `menu`, `overlay`, `acrylic`, `shortcut`, `startup`, `updater`, `open_args` | `cfg(desktop)` ; `DesktopState` et `settings_effects` suivent ; fenêtre principale mobile sans décorations ni géométrie |
 | Cycle de vie | [lifecycle.rs](../../src-tauri/crates/desktop/src/lifecycle.rs) empêche la sortie sans tray | Sortie normale sur mobile ; au retour au premier plan : `network_changed` puis `sync_now` |
-| Corbeille | [disk.rs](../../src-tauri/crates/adapter-fs/src/disk.rs) appelle `trash::delete` : ne compile pas sur Android | Dépendance par cible ; suppression définitive sur mobile (sert aussi à supprimer un profil, les collections y étant désactivées) |
+| Corbeille | [disk.rs](../../src-tauri/crates/adapter-fs/src/disk.rs) appelle `trash::delete` : ne compile pas sur Android | Dépendance par cible ; suppression définitive sur mobile (sert aussi à supprimer un profil et les fichiers des collections cloud) |
 | Export | `into_path()` échoue sur une URI `content://` | Écriture par `tauri-plugin-fs` sur mobile ; PDF masqué |
 | Nom et type de l'appareil | `/etc/hostname` et batterie : inadaptés | Nom du modèle, `DeviceKind::Phone`. Une version antérieure lit un type inconnu comme `Unknown` : protocole inchangé |
 | Collections | Un PC pourrait proposer une collection au téléphone | Ne pas annoncer `FEATURE_COLLECTIONS` sur mobile ; vérifier que le PC désactive alors l'interrupteur |
@@ -89,16 +90,32 @@ Le nombre de fichiers n'est pas le blocage : le parcours est déjà borné à 20
 | **Ouvrir un dossier du téléphone** | Android ne donne pas de chemin vers un dossier choisi, mais des URI (SAF). Tout [adapter-fs](../../src-tauri/crates/adapter-fs/src/) travaille sur des chemins : lecture, parcours, renommage et surveillance seraient à réécrire. L'autorisation « accès à tous les fichiers » l'éviterait, mais elle est disproportionnée pour des notes |
 | **Recevoir une collection** d'un PC ou du cloud, dans le dossier privé de l'app | Pas de blocage de fond : les chemins y fonctionnent. Il reste la suppression sans corbeille, l'interface et la place occupée |
 
-**Décision** : tout désactiver. Le téléphone ne gère que les notes de la base locale.
+**Décision (#17)** : collections cloud uniquement, dans le dossier privé de Daftr. Les collections locales et LAN restent absentes, et `FEATURE_COLLECTIONS` n'est toujours pas annoncé. La conception fait foi : `docs/sync/conception-cloud.md`, §8.5 (pas encore commitée, en revue).
 
-- Section Collections et commandes associées absentes ; `FEATURE_COLLECTIONS` non annoncé.
-- Une invitation à une collection cloud ouverte sur mobile affiche « disponible sur ordinateur ».
-- Pour emporter un fichier, « Copier vers… » en fait déjà une note sur le PC.
-- Le second cas reste possible plus tard, sans remettre en cause l'architecture.
+| Sujet | Comportement sur mobile |
+|---|---|
+| Arrivée | Sans demander d'emplacement ni de confirmation : à la liaison pour celles du profil, à l'ouverture du lien pour une invitation |
+| « Retirer de ce téléphone » | Libère la place, sans effet sur le cloud ni sur les autres appareils |
+| Réglage « Stockage des collections » | Interne par défaut, ou carte SD si elle est détectée (dossier privé de l'app sur la carte) |
+| Changement de stockage | Copie, vérification, puis effacement de l'ancienne copie |
+| Carte retirée | « Stockage indisponible », synchronisation en pause. Jamais lu comme une suppression, pas de bascule automatique |
+| Carte vide ou différente | Détectée par un fichier témoin : tout est retéléchargé |
+| Suppression reçue | Définitive, faute de corbeille |
+| Fichiers | `.md` seulement : les images locales ne s'affichent pas |
+
+À prévoir dans le code :
+
+- `app_capabilities` : séparer les collections locales des collections cloud, aujourd'hui réunies dans `collections` ;
+- emplacement de la carte SD : fourni par Android (`getExternalFilesDirs`), donc un petit pont Kotlin.
+
+Modifications **pas encore envoyées** (décidé le 2026-12-30) :
+
+- **« Retirer de ce téléphone »** : Daftr les envoie d'abord. Hors ligne, il avertit avec le nombre de fichiers concernés avant de continuer.
+- **Carte SD** : elles sont gardées dans le stockage interne jusqu'à leur envoi. Une carte perdue ou remplacée ne les fait pas perdre.
 
 ## 5. Synchronisation cloud
 
-Conçue dans une autre discussion, pas encore consignée dans le dépôt : serveur personnel configurable par profil, chiffrement de bout en bout, dossier Cloud, partage de notes, présence et coédition. Le mobile est un client comme un autre. Cette section ne liste que ce qui lui est propre.
+Conçue dans une autre discussion (`docs/sync/conception-cloud.md`, en revue, pas encore commitée) : serveur personnel configurable par profil, chiffrement de bout en bout, dossier Cloud, partage de notes, présence et coédition. Le mobile est un client comme un autre. Cette section ne liste que ce qui lui est propre.
 
 ### Contraintes à reporter dans la conception cloud
 
@@ -111,7 +128,9 @@ Conçue dans une autre discussion, pas encore consignée dans le dépôt : serve
 | Présence | App en arrière-plan : absent, sans attendre l'expiration des signaux |
 | WebSocket | Coupé à chaque mise en veille : la reprise doit repartir du curseur |
 | Coédition | `y-codemirror.next` à tester avec un clavier virtuel : une modification distante pendant la composition d'un mot ne doit ni la casser ni déplacer le curseur |
-| Invitations | Un lien reçu par message doit ouvrir l'app (lien profond), sinon se coller à la main. Format proposé, à confirmer : `daftr://cloud/invite?v=1&t=<note\|collection>&s=…&i=…&k=…`. Une autre app Android peut déclarer le schéma `daftr://` et capter le secret : risque accepté, le recours est de révoquer ou de régénérer le lien. Prévoir l'état « Ce lien n'est plus valable » |
+| Partager | « Partager » copie ou envoie, par la feuille de partage d'Android, un lien `https://` vers la page de partage du serveur : `<adresse du serveur>/v1/share/<i>#v=1&t=<note\|collection>&k=<secret>` |
+| Ouvrir une invitation | Le bouton « Ouvrir dans Daftr » de cette page ouvre `daftr://cloud/invite?v=1&t=<note\|collection>&s=…&i=…&k=…` : lien profond à déclarer dans le manifeste (`BROWSABLE`), app fermée comme déjà ouverte. À défaut, l'app accepte les deux liens collés à la main et déduit l'adresse du serveur du lien `https://`. Prévoir l'état « Ce lien n'est plus valable » |
+| Sécurité des liens | Pas d'App Links : le domaine est celui du serveur de chacun. Une autre app Android peut déclarer `daftr://` et capter le secret : risque accepté, le recours est de révoquer ou de régénérer le lien. `k` n'est jamais écrit dans un journal |
 
 ### Première connexion du téléphone
 
@@ -141,8 +160,8 @@ Une seule branche (`NF/feat/mobile-261230`) et une seule PR pour tout le mode mo
 | **5. Éditeur mobile** | Barre au-dessus du clavier, liens, tableaux, aperçu, vidage des sauvegardes, graphe tactile | 4 | L |
 | **6. Synchronisation LAN** | Découverte, permissions, reprise au premier plan, scan du QR code, `DeviceKind::Phone` | 2, 4 | L |
 | **7. Bêta Android** | Export, clé de signature, `release-android.yml`, avis de nouvelle version avec lien vers la page, README | 5, 6 | M |
-| **8. Cloud sur mobile** | Configuration, Keystore, dossier Cloud, cycle de vie, première connexion | 7, dossier Cloud livré sur PC | M |
-| **9. Partage sur mobile** | Invitations par lien, « Partagées avec moi », présence, coédition | 8, partage livré sur PC | L |
+| **8. Cloud sur mobile** | Configuration, Keystore, dossier Cloud, collections cloud du profil et leur stockage (§4), cycle de vie, première connexion | 7, dossier et collections Cloud livrés sur PC | L |
+| **9. Partage sur mobile** | Invitations par lien (notes et collections), entrée « Partages » de la barre latérale (« Par moi », « Avec moi »), présence, coédition | 8, partage livré sur PC | L |
 
 La version stable sort après le lot 8. Le mobile (lots 0 à 7) et le cloud sur PC avancent en parallèle.
 
@@ -267,7 +286,7 @@ Fichier « Daftr mobile - maquette.html » (37 écrans, clair et sombre), hors d
 |---|---|---|
 | 34 | Invitation par nom d'utilisateur | Lien d'invitation révocable et régénérable, avec le droit choisi : il n'y a ni compte ni annuaire (#15) |
 | 4, 30, 37 | Boîte « Invitations » avec un compteur | Sans objet avec des liens : l'invitation s'ouvre par son lien (35) (#15) |
-| 35 | Invitation à une note seulement | Variante pour une collection : « disponible sur ordinateur », sans « Accepter » |
+| 35 | Invitation à une note seulement | Vaut aussi pour une collection, qui arrive dès l'ouverture du lien (#17) |
 | 29 | Données mobiles désactivées | Activées par défaut (#12) |
 | 29 | Ni clé de récupération, ni désactivation | Champ « Clé de récupération » pour un appareil supplémentaire ; « Désactiver le cloud » |
 | 33 | Clé « plus jamais affichée » | Réaffichable depuis les réglages cloud (#16) : texte à adapter |
