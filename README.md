@@ -267,7 +267,7 @@ frontend/src/app/
 
 ### Releases
 
-Every merge on `main` publishes a release (`.github/workflows/release.yml`). The version is computed from the commits since the last `vX.Y.Z` tag following [Conventional Commits](https://www.conventionalcommits.org/): `type!:` / `BREAKING CHANGE` bumps the major, `feat:` the minor, anything else the patch. A squash-merged PR counts as one commit whose title is the PR title, so **the PR title decides the bump**. The CI checks (Angular tests, `cargo fmt`, `clippy`, Rust tests, on Windows, macOS and Linux) must pass first.
+Every merge on `main` publishes a release (`.github/workflows/release.yml`). The version is computed from the commits since the last `vX.Y.Z` tag following [Conventional Commits](https://www.conventionalcommits.org/): `type!:` / `BREAKING CHANGE` bumps the major, `feat:` the minor, anything else the patch. A squash-merged PR counts as one commit whose title is the PR title, so **the PR title decides the bump**. The CI checks (Angular tests, `cargo fmt`, `clippy`, Rust tests, on Windows and Linux) must pass first.
 
 Three jobs build the app: `build-windows` (NSIS installer), `build-macos` (Apple Silicon DMG and the updater archive) and `build-linux` (x86_64 AppImage and `.deb`, also the updater artifacts). Each produces its artifacts and their signatures. The `release` job then merges them into a single `latest.json` (`windows-x86_64`, `darwin-aarch64` and `linux-x86_64` and `linux-x86_64-deb` entries) that the app queries to offer updates. If one platform fails, the whole release is blocked.
 
