@@ -29,12 +29,12 @@ Consulter, écrire et synchroniser ses notes depuis un téléphone Android, avec
 | 8 | Collections désactivées entièrement sur mobile, interface et backend | Voir §4 | Dossiers du téléphone, ou copies dans le dossier privé de l'app | Retenue |
 | 9 | Diffusion par GitHub Releases, Android seulement | Choix du 2026-12-30 | Google Play, iOS | Retenue |
 | 10 | Bêta avec la synchronisation LAN, version stable avec le cloud | La bêta valide l'interface et l'éditeur sans attendre le cloud | Attendre le cloud pour toute diffusion | Retenue |
-| 11 | Le PC affiche, sur demande, un QR code de configuration cloud | Évite de taper adresse, jeton et clé de récupération sur le téléphone | Saisie manuelle seule | Retenue |
+| 11 | Le PC affiche, sur demande, un QR code de liaison au cloud, renouvelé toutes les 30 s, puis confirme la liaison | Rien à taper sur le téléphone, et aucun secret durable dans le QR code | Saisie manuelle seule ; QR code contenant jeton et clé de récupération | Retenue (révisée le 2026-12-30) |
 | 12 | Synchronisation cloud en données mobiles activée par défaut, désactivable | Hors du Wi-Fi, le téléphone ne recevrait rien | Désactivée par défaut | Retenue |
 | 13 | L'appui long ouvre le menu, avec « Sélectionner » en premier | Toutes les actions restent accessibles en un geste | Passer directement en sélection multiple | Retenue |
 | 14 | Les maquettes fixent l'apparence, jamais les données ni la logique | Ce sont de simples maquettes ; ce plan et la conception cloud décident du comportement | Maquettes comme spécification | Retenue |
-| 15 | Invitation par lien à usage unique, sans boîte « Invitations » | Pas de comptes ni d'annuaire à gérer ; fonctionne avec quelqu'un d'un autre serveur | Nom d'utilisateur | Retenue |
-| 16 | Clé de récupération réaffichable à la demande, après le mot de passe maître si le profil en a un | Le QR code de configuration la contient déjà (#11) | Affichée une seule fois | Retenue |
+| 15 | Invitation par lien à accès direct, que l'hôte peut révoquer ou régénérer ; sans boîte « Invitations » | Pas de comptes ni d'annuaire à gérer ; fonctionne avec quelqu'un d'un autre serveur | Nom d'utilisateur ; usage unique ; confirmation par l'hôte | Retenue (révisée le 2026-12-30). Lien réutilisable jusqu'à sa révocation : interprétation à confirmer |
+| 16 | Clé de récupération réaffichable à la demande, après le mot de passe maître si le profil en a un | Indispensable à la saisie manuelle : le QR code ne la contient pas (#11) | Affichée une seule fois | Retenue |
 
 ## 3. Écarts à combler
 
@@ -58,7 +58,8 @@ Consulter, écrire et synchroniser ses notes depuis un téléphone Android, avec
 - La découverte est déjà un port ([discovery.rs](../../src-tauri/crates/adapter-sync/src/discovery.rs)) : son implémentation change sans toucher au moteur.
 - **Android** : essai de `mdns-sd` avec un `MulticastLock` pris par un petit plugin Kotlin, actif seulement pendant la synchronisation. Repli : `NsdManager` derrière le même port.
 - **Android 17** : une app qui cible l'API 37 doit demander `ACCESS_LOCAL_NETWORK`. La V1 cible l'API 36, minimum exigé par Google Play depuis le 31 août 2026.
-- **Sans découverte** (Wi-Fi isolé, permission refusée) : le QR code contient déjà les adresses du PC ; il doit suffire à lier l'appareil.
+- **Sans découverte** (mDNS filtré, permission refusée) : le QR code contient déjà les adresses du PC ; il doit suffire à lier l'appareil.
+- **Wi-Fi qui isole ses appareils** (« isolation AP », réseau invité) : aucune connexion directe possible, même par adresse IP. **Limite acceptée** le 2026-12-30 : c'est un réglage de sécurité, on ne demande pas de le désactiver. La synchronisation LAN n'y fonctionne pas ; le cloud, si.
 
 ### Front
 
@@ -102,19 +103,26 @@ Conçue dans une autre discussion, pas encore consignée dans le dépôt : serve
 
 | Sujet | Contrainte |
 |---|---|
-| Client HTTP | TLS en Rust pur (`rustls`), sans OpenSSL ; à compiler pour Android dès le premier lot du client |
+| Client HTTP | TLS en Rust pur (`rustls`), sans OpenSSL ; à compiler pour Android dès le premier lot du client, et à y valider l'initialisation de la vérification des certificats (`reqwest` / `rustls-platform-verifier`) |
 | Crate `adapter-cloud` | Aucune dépendance au bureau (Tauri, fenêtres) : le même crate sert au mobile |
 | Jeton et clés | Protégés par le Keystore d'Android, donc stockage derrière un port |
 | Fréquence | Interrogation au premier plan seulement ; envoi immédiat au passage en arrière-plan, réception au retour |
 | Présence | App en arrière-plan : absent, sans attendre l'expiration des signaux |
 | WebSocket | Coupé à chaque mise en veille : la reprise doit repartir du curseur |
 | Coédition | `y-codemirror.next` à tester avec un clavier virtuel : une modification distante pendant la composition d'un mot ne doit ni la casser ni déplacer le curseur |
-| Invitations | Un lien reçu par message doit ouvrir l'app (lien profond), sinon se coller à la main |
+| Invitations | Un lien reçu par message doit ouvrir l'app (lien profond), sinon se coller à la main. Format proposé, à confirmer : `daftr://cloud/invite?v=1&t=<note\|collection>&s=…&i=…&k=…`. Une autre app Android peut déclarer le schéma `daftr://` et capter le secret : risque accepté, le recours est de révoquer ou de régénérer le lien. Prévoir l'état « Ce lien n'est plus valable » |
 
 ### Première connexion du téléphone
 
 1. **À la maison** : scan du QR code du PC. Le lien LAN transmet la configuration cloud et la clé, rien à saisir.
-2. **Ailleurs** : adresse, jeton et clé de récupération. Un QR code affiché par le PC les contient tous les trois. Il porte des secrets : affiché sur demande, avec avertissement, et masqué au bout d'une minute. Son préfixe diffère de `daftr-pair:`, pour que le même écran de scan reconnaisse les deux.
+2. **Ailleurs, avec le PC en ligne** : QR code de liaison, sans jeton ni clé de récupération.
+   - Sur le PC, « Lier un téléphone », après le mot de passe maître si le profil en a un. Le QR code change toutes les 30 s ; un code reste accepté 30 s de plus.
+   - Il contient l'adresse du serveur, un identifiant et un secret temporaires. Son préfixe diffère de `daftr-pair:`, pour que le même écran de scan reconnaisse les deux. Format proposé par la conception cloud, **à confirmer** : `daftr://cloud/link?v=1&s=<serveur>&i=<identifiant>&k=<secret>`. L'analyser dans une seule fonction ; `v` inconnu : « Mettez Daftr à jour » ; paramètre inconnu : ignoré ; `k` jamais journalisé.
+   - Le téléphone scanne et envoie sa clé publique, authentifiée par ce secret, que le serveur ne voit jamais. Il affiche « Confirmez sur votre PC ».
+   - Le PC demande d'autoriser ou de refuser, puis dépose sur le serveur la configuration chiffrée pour ce téléphone ; elle est effacée une fois lue.
+   - Le téléphone a son propre jeton, révocable seul depuis le PC.
+   - Cas à prévoir côté mobile : refusé, code expiré, hors ligne. Les deux appareils doivent être en ligne, pas forcément sur le même réseau.
+3. **Ailleurs, sans le PC** : saisie manuelle de l'adresse, du jeton et de la clé de récupération.
 
 **Test local** : sur le téléphone, `localhost` désigne le téléphone. `adb reverse` redirige le port vers le serveur du PC.
 
@@ -146,6 +154,21 @@ La version stable sort après le lot 8. Le mobile (lots 0 à 7) et le cloud sur 
 | Démarrage à froid sous 2 s sur un téléphone de milieu de gamme ? | Chargement différé de Mermaid et du graphe |
 | Le socket TCP se rétablit-il après une mise en veille ? | Reconnexion forcée au retour |
 
+### Résultats du lot 0 (2026-12-30)
+
+Xiaomi M2101K9G, Android 12, WebView 159, version de débogage.
+
+| Question | Résultat |
+|---|---|
+| Compilation Android, version PC intacte | ✅ |
+| SQLite ouvert et migré | ✅ |
+| Démarrage à froid < 2 s | ✅ environ 1,5 s (3 essais) |
+| Zones système | ✅ Marges posées par l'activité Android (barres, encoche, clavier) : sans elles, la barre du haut est inatteignable |
+| Saisie dans CodeMirror | ✅ Utilisable. Correction coupée par défaut par CodeMirror : réactivée sur écran tactile, vérifiée avec Gboard |
+| Découverte mDNS, appairage, reprise après veille | ⚠️ **Non testés**, par choix : le Wi-Fi utilisé isole les appareils. Le fonctionnement sur Android reste à prouver au lot 6 |
+
+À reprendre au lot 2 : `gen/` est ignoré par git alors que le projet Android doit être versionné ; le modèle Tauri cible l'API 37, à ramener à 36.
+
 ## 7. Critères d'acceptation de la V1
 
 - [ ] Une note modifiée sur le PC apparaît sur le téléphone ouvert, sur le même Wi-Fi, en moins de 5 s, et inversement.
@@ -163,7 +186,7 @@ La version stable sort après le lot 8. Le mobile (lots 0 à 7) et le cloud sur 
 
 ## 8. Risques et outillage
 
-- 🔴 **Découverte réseau** sur Android : selon le constructeur et le point d'accès. Le QR code avec adresses est le filet de sécurité.
+- 🔴 **Découverte réseau** sur Android : selon le constructeur et le point d'accès. Le QR code avec adresses est le filet de sécurité, sauf sur un Wi-Fi qui isole ses appareils (limite acceptée, §3).
 - 🔴 **CodeMirror et claviers virtuels** : l'éditeur a beaucoup d'extensions maison (`/`, tableaux, listes, brouillons).
 - 🟠 **Clé de signature Android** : perdue, plus aucune mise à jour ne s'installe par-dessus l'app existante. À sauvegarder hors du dépôt.
 - 🟠 **Données en clair** : la base n'est pas chiffrée. Sur un téléphone, seule la protection du système s'applique ; le mot de passe maître ne verrouille que l'interface.
@@ -198,7 +221,7 @@ Fichier « Daftr mobile - maquette.html » (37 écrans, clair et sombre), hors d
 
 | Écran | Maquette | Comportement retenu |
 |---|---|---|
-| 34 | Invitation par nom d'utilisateur | Lien d'invitation à usage unique, avec le droit choisi : il n'y a ni compte ni annuaire (#15) |
+| 34 | Invitation par nom d'utilisateur | Lien d'invitation révocable et régénérable, avec le droit choisi : il n'y a ni compte ni annuaire (#15) |
 | 4, 30, 37 | Boîte « Invitations » avec un compteur | Sans objet avec des liens : l'invitation s'ouvre par son lien (35) (#15) |
 | 35 | Invitation à une note seulement | Variante pour une collection : « disponible sur ordinateur », sans « Accepter » |
 | 29 | Données mobiles désactivées | Activées par défaut (#12) |
