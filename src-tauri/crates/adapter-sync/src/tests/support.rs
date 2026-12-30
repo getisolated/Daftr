@@ -195,6 +195,24 @@ impl Device {
             .unwrap();
     }
 
+    /// Attend que `other` soit visible sur le réseau : son adresse est alors connue ici.
+    pub(crate) async fn sees(&self, other: &Device) {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !self
+            .engine
+            .present_devices()
+            .await
+            .unwrap()
+            .contains(&other.key())
+        {
+            assert!(
+                Instant::now() < deadline,
+                "délai dépassé : appareil visible"
+            );
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    }
+
     /// `trusted(other)` : `other` est de confiance non révoqué ici.
     pub(crate) fn trusts(&self, other: &Device) -> bool {
         self.trust
