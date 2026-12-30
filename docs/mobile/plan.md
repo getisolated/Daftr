@@ -194,7 +194,8 @@ Sur mobile, l'appui long sur une cellule ouvre le menu du clic droit sur PC. La 
 
 - reprendre `tableMenu()` dans `contextMenuHandler` en gardant l'appui long natif dans le texte ;
 - tableau affiché en Markdown : l'appui long y sélectionne le texte, donc ouvrir le même menu par un bouton « ⋯ » de la barre de mise en forme ;
-- boutons « + » : 44 px au toucher, et retrait des doublons avec la barre (à trancher).
+- **décidé le 2026-12-30** : les actions de tableau de la barre de mise en forme restent, le menu d'appui long vient en plus ;
+- boutons « + » de la PR : 44 px au toucher s'ils sont gardés sur mobile (à trancher après essai).
 
 ## 7. Critères d'acceptation de la V1
 
