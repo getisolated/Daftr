@@ -178,6 +178,16 @@ Xiaomi M2101K9G, Android 12, WebView 159, version de débogage.
 
 La version mobile est dans `src-tauri/crates/desktop/tauri.android.conf.json`, à partir de `0.1.0` ; Tauri en déduit le `versionCode`. Le projet Android (`gen/android`) est versionné et cible l'API 36.
 
+### Taille du texte
+
+La [PR #105](https://github.com/getisolated/Daftr/pull/105) ajoute un zoom sur PC (`zoomPercent`). Sur mobile, le réglage doit changer la taille de la police, pas le zoom, et `set_zoom` est sans effet sous Android. À faire une fois la PR fusionnée :
+
+- `apply_zoom` et ses appels en `cfg(desktop)` ;
+- libellé et description propres au mobile ;
+- piste à vérifier sur le téléphone : `text-size-adjust` en CSS ou `WebSettings.textZoom`, qui agrandissent le texte sans convertir toutes les tailles en `px`.
+
+À trancher : réutiliser `zoomPercent` ou créer un réglage distinct.
+
 ## 7. Critères d'acceptation de la V1
 
 - [ ] Une note modifiée sur le PC apparaît sur le téléphone ouvert, sur le même Wi-Fi, en moins de 5 s, et inversement.
