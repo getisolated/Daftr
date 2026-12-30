@@ -73,6 +73,7 @@ Each [profile](#profiles) has its own database in that folder: the default profi
 - **Quick-note overlay** — a global shortcut (`Ctrl+Alt+Q` by default, `⌥⌘Q` on macOS) pops a small always-on-top window anywhere on screen. Notes sent from it are gathered in a single *Quick notes* document, where each one can be copied, edited, deleted or converted into a regular note (filed in *Inbox* if it has no folder).
 - **Copy & export** — copy a note as markdown, export it as Markdown, standalone HTML or PDF (Windows and macOS; A4 pages, rendered like the preview: tables, colored code, Mermaid diagrams). Export a folder, or a multi-selection of notes and folders, as a ZIP of `.md` files or of PDF files.
 - **Themes** — Dark (default), Light, GitHub Light, Solarized Light, Violet Light, GitHub Dark Dimmed, or *System* following the OS. `Ctrl+K Ctrl+T` previews them live.
+- **Text size** — zoom the main window from 50 to 200 % with `Ctrl++` / `Ctrl+-` or **Settings → Text Size (Zoom)**; the level is kept between launches.
 - **Settings** — a VS Code-like settings editor (`Ctrl+,`) with search, categories and reset to default. Every shortcut can be rebound there.
 - **System tray / menu bar** — closing the window keeps Daftr running in the tray; optional launch at Windows startup. On macOS it stays in the Dock and the menu bar (`⇧⌘W` closes the window the same way), `⌘Q` quits, and *Launch at login* is optional; the menu bar icon can be turned off in Settings (Daftr keeps running in the Dock).
 - **Languages** — English and French; the first launch follows the OS locale.
@@ -108,6 +109,7 @@ Every shortcut below is a default and can be rebound in **Settings → Keyboard 
 | `Alt+Z`                              | `⌥Z`                         | Toggle line wrap |
 | `Alt+W`                              | `⌥W`                         | Toggle wide mode |
 | `Ctrl+K` `Z` (chord)                 | `⌘K` `Z` (chord)             | Toggle zen mode |
+| `Ctrl++` / `Ctrl+-`                  | `⌘+` / `⌘-`                  | Zoom in / out (text size) |
 | `Ctrl+K` `Ctrl+T` (chord)            | `⌘K` `⌘T` (chord)            | Theme picker (live preview) |
 | `Ctrl+,`                             | `⌘,`                         | Settings |
 | `Ctrl+Alt+Q` (global, configurable)  | `⌥⌘Q` (global, configurable) | Toggle the quick-note overlay |

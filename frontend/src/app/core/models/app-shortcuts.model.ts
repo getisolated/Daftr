@@ -31,6 +31,9 @@ export const APP_SHORTCUTS: AppShortcutDefinition[] = [
   { id: 'theme.select', labelKey: 'settings.shortcut.theme.select', defaultAccelerator: 'CommandOrControl+K, CommandOrControl+T' },
   // Like VS Code: Ctrl+K then Z alone
   { id: 'layout.zen', labelKey: 'settings.shortcut.layout.zen', defaultAccelerator: 'CommandOrControl+K, Z' },
+  // The + key: recorded as `=`, its unshifted character. Its other forms (Shift, numeric keypad) are bound in AppComponent
+  { id: 'layout.zoomIn', labelKey: 'settings.shortcut.layout.zoomIn', defaultAccelerator: 'CommandOrControl+=' },
+  { id: 'layout.zoomOut', labelKey: 'settings.shortcut.layout.zoomOut', defaultAccelerator: 'CommandOrControl+-' },
   { id: 'formattingBar.toggle', labelKey: 'settings.shortcut.formattingBar.toggle', defaultAccelerator: 'Alt+T' },
   { id: 'sidebar.toggle', labelKey: 'settings.shortcut.sidebar.toggle', defaultAccelerator: 'CommandOrControl+Shift+E' },
   { id: 'tab.close', labelKey: 'settings.shortcut.tab.close', defaultAccelerator: 'CommandOrControl+W' },

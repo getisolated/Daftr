@@ -19,7 +19,8 @@
 // macOS: room for the native traffic lights (from x = 12px, they end near 72px on macOS 26: see TRAFFIC_LIGHTS in main_window.rs)
 .traffic-lights-inset {
   flex-shrink: 0;
-  width: 78px;
+  // The native buttons do not follow the zoom of the page
+  width: calc(78px / var(--daftr-zoom, 1));
   height: 100%;
 }
 

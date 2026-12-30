@@ -4,7 +4,7 @@ use app::settings::SettingsChange;
 use tauri::AppHandle;
 
 use crate::state::desktop;
-use crate::windows::overlay;
+use crate::windows::{main_window, overlay};
 use crate::{mcp, startup, sync, tray, updater};
 
 /// Applique ce que le changement implique (le raccourci global est déjà enregistré par
@@ -12,6 +12,9 @@ use crate::{mcp, startup, sync, tray, updater};
 pub fn apply(app: &AppHandle, change: &SettingsChange) {
     if change.overlay_size_changed() {
         overlay::apply_size(app, change);
+    }
+    if change.zoom_changed() {
+        main_window::apply_zoom(app, &change.after);
     }
     if change.launch_at_startup_changed() {
         startup::apply(app, change.after.launch_at_startup);

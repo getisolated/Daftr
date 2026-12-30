@@ -36,6 +36,7 @@ import { QUICK_NOTES_TAB_ID } from './core/models/note.model';
 import { I18nService } from './core/i18n/i18n.service';
 import { SAMPLE_NOTES, SAMPLE_NOTES_FR, getSampleNotes } from './core/data/sample-notes';
 import { findSampleNotesToGather } from './core/utils/sample-notes.util';
+import { nextZoomPercent } from './core/utils/zoom.util';
 
 @Component({
   selector: 'app-root',
@@ -218,6 +219,11 @@ export class AppComponent implements OnInit, OnDestroy {
       const onTop = this.zenMode() && this.settingsService.settings().zenAlwaysOnTop;
       void this.bridge.setAlwaysOnTop(onTop);
     });
+
+    // The main process zooms the web view; the style sheets need the factor for what is not zoomed (macOS traffic lights)
+    effect(() => {
+      document.documentElement.style.setProperty('--daftr-zoom', String(this.settingsService.settings().zoomPercent / 100));
+    });
   }
 
   async ngOnInit(): Promise<void> {
@@ -328,6 +334,11 @@ export class AppComponent implements OnInit, OnDestroy {
     bind('settings.open', () => this.settingsService.open());
     bind('layout.toggle', () => this.layoutService.toggle());
     bind('layout.zen', () => this.layoutService.toggleZenMode());
+    bind('layout.zoomIn', () => this.zoom('in'));
+    bind('layout.zoomOut', () => this.zoom('out'));
+    // Ctrl and the + character, wherever it is: with Shift (AZERTY, QWERTY), alone (QWERTZ) or on the numeric keypad
+    reg({ key: '+', ctrl: true, handler: () => this.zoom('in') });
+    reg({ key: '+', ctrl: true, shift: true, handler: () => this.zoom('in') });
     bind('editor.wordWrap', () => {
       void this.settingsService.update({ wordWrap: !this.settingsService.settings().wordWrap });
     });
@@ -353,6 +364,15 @@ export class AppComponent implements OnInit, OnDestroy {
       }
     });
 
+  }
+
+  private zoom(direction: 'in' | 'out'): void {
+    const current = this.settingsService.settings().zoomPercent;
+    const next = nextZoomPercent(current, direction);
+
+    if (next !== current) {
+      void this.settingsService.update({ zoomPercent: next });
+    }
   }
 
   private async createNote(): Promise<void> {
