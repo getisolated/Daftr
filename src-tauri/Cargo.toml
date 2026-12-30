@@ -35,6 +35,7 @@ cloud-protocol = { path = "crates/cloud-protocol" }
 cloud-test-server = { path = "crates/cloud-test-server" }
 cloud-conformance = { path = "crates/cloud-conformance" }
 adapter-cloud = { path = "crates/adapter-cloud" }
+adapter-secrets = { path = "crates/adapter-secrets" }
 
 anyhow = "1"
 argon2 = "0.6"

@@ -1,0 +1,36 @@
+[package]
+name = "adapter-secrets"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Secrets des profils : coffre du système, avec repli sur des fichiers à accès restreint"
+
+[lints]
+workspace = true
+
+[dependencies]
+app.workspace = true
+platform.workspace = true
+
+keyring-core = "1.1"
+tracing.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-native-keyring-store = { version = "1.1", default-features = false }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1.0", features = ["keychain"] }
+
+# La 1.0 partage zbus 5 avec tauri ; la 2.x en embarquerait une deuxième version. `async-io`
+# et non `tokio` : les appels bloquants paniqueraient dans un runtime tokio.
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus-secret-service-keyring-store = { version = "1.0", features = ["rt-async-io-crypto-rust"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+android-native-keyring-store = "2.0"
+
+[dev-dependencies]
+domain.workspace = true
+tempfile.workspace = true
