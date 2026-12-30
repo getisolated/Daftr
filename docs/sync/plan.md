@@ -10,9 +10,9 @@
 Daftr synchronise les notes d'un même utilisateur entre ses appareils, **en réseau local uniquement** : aucun serveur, aucun trafic Internet. Deux appareils échangent quand ils sont allumés en même temps sur le même réseau.
 
 - **Confiance** : établie une fois par **appairage** (code à 6 chiffres, QR code, `IP:port` en repli), entre deux appareils, **sans aucun profil** (refonte du 2026-11-24, [refonte-ux.md](refonte-ux.md), qui l'emporte sur ce qui suit en cas d'écart). Elle est transitive au sein d'un profil partagé : un appareil ajouté par un membre se synchronise avec tous les autres.
-- **Profils synchronisés** : partagés profil par profil et appareil par appareil (case à cocher), sans interrupteur : un profil est synchronisé dès qu'il est partagé avec un appareil. **L'appareil qui le reçoit l'accepte d'office** : il en crée un nouveau profil, clone (même nom, même icône, sans mot de passe maître), sans rien demander. Tous les profils synchronisés tournent, actifs ou non, verrouillés compris (la base n'est pas chiffrée).
+- **Profils synchronisés** : partagés profil par profil et appareil par appareil (case à cocher), sans interrupteur : un profil est synchronisé dès qu'il est partagé avec un appareil. **L'utilisateur qui le reçoit choisit où le mettre** : un nouveau profil, clone (même nom, même icône, sans mot de passe maître), ou son profil courant. Tous les profils synchronisés tournent, actifs ou non, verrouillés compris (la base n'est pas chiffrée).
 - **Collections** : partagées avec n'importe quel appareil de confiance, que son profil soit synchronisé ou non ; chez le destinataire, une entrée « à configurer » (profil cible et dossier à choisir, §12).
-- **Automatique et en temps réel**, avec pause globale et « Synchroniser maintenant ». Synchronisation complète dès l'acceptation d'office d'un profil.
+- **Automatique et en temps réel**, avec pause globale et « Synchroniser maintenant ». Synchronisation complète dès l'acceptation d'un profil.
 - **Pas de dialogue de conflit** : chaque note est un document CRDT (`yrs`, format Yjs), fusionné caractère par caractère. La note ouverte reçoit les modifications sans perdre la saisie en cours.
 - **Coût nul sans appareil lié ni profil synchronisé** : ni écoute, ni annonce, ni thread ; seule trace, `sync/device.key`. Dès qu'un appareil est de confiance, l'écoute et l'annonce restent ouvertes pour recevoir ses offres (refonte du 2026-11-24).
 - **Hors périmètre** : partage avec d'autres personnes, réglages, mobile, historique des versions. Les collections (dossiers de fichiers `.md`) ont leur propre plan, [collections.md](collections.md), et leur section ici (§12).
@@ -118,17 +118,27 @@ Cocher un profil pour un appareil (`sync_set_profile_shared(profileId, deviceKey
 1. le profil reçoit son espace s'il n'en a pas (comme l'ancien « Lier un appareil ») ;
 2. l'appareil devient membre de l'espace chez A (écriture locale persistante : c'est l'état « partagé » affiché) ;
 3. A envoie `Offer` tout de suite si l'appareil est connecté, sinon dès son apparition (l'offre en attente n'est **pas** gardée au redémarrage de A ; décocher puis recocher la renvoie) ;
-4. **B accepte d'office** : il répond `OfferReply { accepted: true }`, sauf s'il a déjà un profil pour cet espace (un profil par espace et par appareil : refus, rien d'autre ne se passe) ;
+4. **B choisit où le recevoir** (voir « Choix du profil de destination »), puis répond `OfferReply { accepted: true }`. S'il a déjà un profil pour cet espace (un profil par espace et par appareil), il refuse sans rien demander ;
 5. A envoie `ProfileInfo` (nom courant du profil et image de l'icône, voir « Nom et icône du clone »), puis le `Snapshot`, puis `SnapshotEnd` ;
-6. à `SnapshotEnd`, B **crée un nouveau profil** (clone), sauf pour le profil par défaut (voir « Profil par défaut »), lui fait rejoindre l'espace (`adopt_space`), émet `sync:profile-received` et acquitte ; le rattrapage normal part dans les deux sens (synchronisation initiale).
+6. à `SnapshotEnd`, B **crée un nouveau profil** (clone) ou prend son profil courant, selon le choix, lui fait rejoindre l'espace (`adopt_space`), émet `sync:profile-received` et acquitte ; le rattrapage normal part dans les deux sens (synchronisation initiale).
 
 Le profil n'est créé qu'à la fin du contenu : une réception interrompue ne laisse aucun profil vide, et A, qui garde son offre tant que B n'annonce pas l'espace, recommence à la reconnexion. Décocher (`false`) retire l'appareil de l'espace (« Arrêter de synchroniser ce profil avec X ») : ce que B a déjà copié lui reste, et recocher le réadmet dans le même profil.
 
-**Nom et icône du clone.** Ni le nom ni l'icône ne sont dans le document d'espace (le nom de l'espace est figé à sa création). Le message `ProfileInfo` (indice 22, voir ci-dessous) porte le nom courant du profil (absent pour un profil sans nom : le profil par défaut) et les octets de l'icône (PNG ou WebP, 512 Kio au plus, revalidés par B). Un profil sans nom arrive sous le nom par défaut de la langue de B (« Profil par défaut » / « Default profile », clé `SyncDefaultProfileName`). Le mot de passe maître n'est **pas** transmis : le clone n'en a pas. Une icône refusée laisse le clone sans icône sans bloquer la réception. Face à une version qui n'annonce pas le bit `FEATURE_PROFILE_INFO`, rien n'est envoyé et le clone prend le nom de l'offre (celui de l'espace), sans icône.
+**Nom et icône du clone.** Ni le nom ni l'icône ne sont dans le document d'espace (le nom de l'espace est figé à sa création). Le message `ProfileInfo` (indice 22, voir ci-dessous) porte le nom courant du profil (absent pour un profil sans nom : le profil par défaut) et les octets de l'icône (PNG ou WebP, 512 Kio au plus, revalidés par B). Un profil sans nom arrive sous le nom de l'offre, celui que B a vu en choisissant : « Profil par défaut » / « Default profile » dans la langue de A (clé `SyncDefaultProfileName`). Le mot de passe maître n'est **pas** transmis : le clone n'en a pas. Une icône refusée laisse le clone sans icône sans bloquer la réception. Face à une version qui n'annonce pas le bit `FEATURE_PROFILE_INFO`, rien n'est envoyé et le clone prend le nom de l'offre (celui de l'espace), sans icône.
 
-**Profil par défaut.** Le profil par défaut (identifiant `default`) est techniquement le même sur toutes les installations : le cloner donnerait deux profils par défaut. `ProfileInfo` porte donc un dernier champ `is_default` (« le profil partagé est le profil par défaut de l'émetteur », issu de `ProfileInfo::is_default` du port). À `SnapshotEnd`, si `is_default` est vrai **et** que B possède encore son profil par défaut **sans espace** (`SyncProfiles::default_profile_to_merge`), B ne crée rien : son profil par défaut rejoint l'espace par `adopt_space` (dossiers de même chemin unifiés, dossier par défaut, notes identiques dédoublonnées, notes propres des deux côtés conservées). Le nom, l'icône et le mot de passe maître de B ne changent pas (un profil protégé est fusionné aussi). `sync:profile-received` porte alors `merged: true` (toast « Profil “X” fusionné avec celui de Y »). Sinon (profil partagé non par défaut, profil par défaut de B supprimé ou déjà dans un autre espace), le comportement est celui du clone. Limite : si les deux appareils s'offrent leur profil par défaut en même temps, chacun a déjà son propre espace et un doublon peut encore apparaître.
+**Choix du profil de destination.** Avant, le profil par défaut de A était fusionné d'office avec celui de B : sur un nouvel appareil, les notes reçues se mélangeaient au profil par défaut. B demande maintenant à l'utilisateur, avec le nom du profil proposé :
 
-Compatibilité : `PROTOCOL_VERSION` reste 1. `is_default` est un octet final lu de façon tolérante (comme `Hello::features`) : une version antérieure l'ignore, et un `ProfileInfo` sans lui se lit `is_default = false` (clone, comportement d'avant).
+- **créer un nouveau profil** du même nom (choix présélectionné) : les profils de B ne changent pas ;
+- **utiliser le profil courant** : il rejoint l'espace par `adopt_space` (dossiers de même chemin unifiés, dossier par défaut, notes identiques dédoublonnées, notes propres des deux côtés conservées). Son nom, son icône et son mot de passe maître ne changent pas. `sync:profile-received` porte alors `merged: true`.
+
+La question arrive avec la proposition et non à la saisie du code : l'appairage ne dit pas quel profil sera partagé, et son nom n'est connu qu'à ce moment. Règles :
+
+- rien n'est reçu ni écrit avant la réponse : `OfferReply` attend. A garde son offre, donc une proposition sans réponse disparaît avec la connexion et revient à la suivante ;
+- la réponse est retenue jusqu'à la fin de la réception : une coupure ne repose pas la question. Si le profil choisi a été supprimé ou synchronisé entre-temps, un nouveau profil est créé ;
+- si le profil courant est déjà synchronisé (un seul espace par profil), il n'y a pas de choix : un nouveau profil est créé sans rien demander ;
+- « Plus tard » (ou Échap) ferme le dialogue ; il revient à l'ouverture de l'écran de synchronisation.
+
+Compatibilité : aucun message ne change (`PROTOCOL_VERSION` reste 1). `ProfileInfo::is_default` est toujours envoyé, car les versions antérieures s'en servent pour fusionner les profils par défaut ; il n'est plus utilisé à la réception.
 
 ### Session `Sync`
 
@@ -175,6 +185,8 @@ Compatibilité : `PROTOCOL_VERSION` reste 1. `is_default` est un octet final lu 
 | `sync_pair` | `code`, `address?` (`IP:port`, `[IPv6]:port`, IP seule) | `LinkedDeviceDto` |
 | `sync_profile_shares` | — | `ProfileSharesDto` : pour chaque profil (`profileId`, `spaceId?`) et chaque appareil de confiance non révoqué (`deviceKey`), `shared` (membre de l'espace) et `pending` (membre, rien encore échangé) |
 | `sync_set_profile_shared` | `profileId`, `deviceKey`, `shared` | `ProfileSharesDto` (état de tous les profils après le changement) ; remplace `sync_offer_profile`, `sync_stop_sharing` et `sync_answer_offer`, supprimés |
+| `sync_profile_offers` | — | `ProfileOffersDto` : `offers` (`spaceId`, `name`, `device`) et `currentProfileId` (profil courant, absent s'il est déjà synchronisé) |
+| `sync_answer_profile_offer` | `deviceKey`, `spaceId`, `profileId?` (absent : nouveau profil) | — |
 | `sync_remove_device` | `deviceKey` | — |
 | `sync_now` | — | — |
 | `sync_set_paused`, `sync_set_device_name`, `sync_set_port` | valeur | `SyncStateDto` |
@@ -182,7 +194,7 @@ Compatibilité : `PROTOCOL_VERSION` reste 1. `is_default` est un octet final lu 
 
 Erreurs : `IpcError` de code `sync`, message = clé stable (`wrong_code`, `not_pairing`, `no_pairing_device`, `unreachable`, `timeout`, `not_local`, `listen_failed`, `discovery_failed`, `untrusted`, `unknown_offer`, `paused`, `fingerprint_mismatch`, `invalid_qr`, `protocol_version`, `protocol_failed`, `stopped`), traduite par le front.
 
-Événements : `sync:status`, `sync:notes-synced` (avec `notes:changed` pour le profil actif), `sync:progress`, `sync:initial-done`, `sync:device-linked`, `sync:device-removed` (`DeviceRemovedDto` : `device`), `sync:profile-received` (`ProfileReceivedDto` : `profileId`, `name`, `device`, `merged`), `sync:pairing`. `sync:offer-received` est supprimé : un profil proposé est accepté d'office.
+Événements : `sync:status`, `sync:notes-synced` (avec `notes:changed` pour le profil actif), `sync:progress`, `sync:initial-done`, `sync:device-linked`, `sync:device-removed` (`DeviceRemovedDto` : `device`), `sync:profile-received` (`ProfileReceivedDto` : `profileId`, `name`, `device`, `merged`), `sync:pairing`. `sync:profile-offers` (`ProfileOffersDto`) suit les profils qui attendent un choix.
 
 Réglages de l'appareil (`settings.json`, appliqués à chaud) : `syncDeviceName` (vide = nom d'hôte), `syncPort` (47820, de 1024 à 65535), `syncPaused`. Le front passe par `settings_set`.
 
@@ -247,13 +259,13 @@ Modèle et CRDT :
 
 Protocole :
 - Le temps réel relance un rattrapage ciblé (`Changed` / `Diffs` / `Updates` / `Done` / `Ack`) au lieu d'un `Update` direct.
-- Offre de profil acceptée d'office : `ProfileInfo`, `Snapshot`, puis création du clone et `adopt_space` à `SnapshotEnd`. Les offres de profil en attente sont gardées en mémoire chez le proposant, perdues à son redémarrage (décocher puis recocher les renvoie). Pas de progression de la synchronisation initiale pendant la réception du contenu : le profil n'existe pas encore.
+- Offre de profil acceptée après le choix de l'utilisateur : `ProfileInfo`, `Snapshot`, puis création du clone (ou profil courant) et `adopt_space` à `SnapshotEnd`. Les offres de profil en attente sont gardées en mémoire chez le proposant, perdues à son redémarrage (décocher puis recocher les renvoie). Pas de progression de la synchronisation initiale pendant la réception du contenu : le profil n'existe pas encore.
 - Mode appairage fermé à la première liaison ; `last_addr` enregistrée pour les connexions sortantes seulement ; pas de keepalive.
 - Un appareil de confiance écoute et s'annonce toujours (sans profil synchronisé non plus), pour recevoir les profils et collections qu'on lui partage ; sans appareil de confiance ni profil synchronisé, rien ne tourne.
 
 Intégration et interface :
 - Événements préfixés `sync:` ; un profil créé par une offre n'émet pas d'événement de liste : le front relit `profiles_state`.
-- Nom de l'espace d'un profil sans nom : « Mes notes » / « My notes » (nom de repli de l'offre). Un clone dont l'original n'a pas de nom prend « Profil par défaut » / « Default profile » (clé `SyncDefaultProfileName`).
+- Nom de l'espace d'un profil sans nom, et du profil créé sur l'autre appareil : « Profil par défaut » / « Default profile » (clé `SyncDefaultProfileName`).
 - `device.key` créé au premier lancement, même sans synchronisation.
 - Changement de réseau détecté en relisant les adresses toutes les 30 s (les API natives demandent du `unsafe` ou une dépendance lourde).
 - Indicateur dans la barre latérale (pas de barre d'état), caché sans profil synchronisé.
@@ -273,7 +285,7 @@ Ajouté : `sync_profile_shares`, `sync_set_profile_shared`, `collection_sync_set
 - **Un appareil de confiance écoute toujours** (voir §1) : sans cela, A ne pourrait pas joindre B après un appairage sans profil. L'appairage lui-même est symétrique et ne crée ni profil ni espace.
 - **Partager = devenir membre de l'espace tout de suite** (écriture persistante), avant que l'appareil ait reçu quoi que ce soit : c'est l'état « partagé » lu par `sync_profile_shares` (`pending` tant qu'aucun document n'a été échangé). L'envoi de l'offre, lui, n'est pas persistant. `send_snapshot` n'ajoute plus l'appareil (il vérifie qu'il est encore membre : un décochage pendant l'envoi n'est pas défait).
 - **Pas de progression** (`sync:progress`) pendant la réception du contenu d'un profil partagé : le profil n'est créé qu'à la fin. `sync:initial-done` arrive comme avant.
-- **Un seul profil accepté d'office par espace** : si l'espace a déjà son profil, l'offre est refusée silencieusement (aucune fusion, aucun doublon).
+- **Un seul profil par espace** : si l'espace a déjà son profil, l'offre est refusée silencieusement (aucune fusion, aucun doublon).
 - Profils lus par la session des collections : ceux dont la base a au moins un partage (`SyncProfiles::share_profiles`, lecture seule sans migration), pour ne pas rouvrir en écriture les profils inactifs à chaque message.
 - Le moteur retente un appareil absent vers ses adresses vues par mDNS aussi, plus seulement vers la dernière adresse enregistrée dans un profil synchronisé (un appareil lié sans profil partagé n'en a aucune).
 - Mot de passe maître non transmis : le clone n'en a pas.

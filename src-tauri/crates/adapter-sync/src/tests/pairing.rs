@@ -9,7 +9,9 @@ use domain::sync::{DeviceKey, DeviceKind, PairingCode};
 use super::support::{
     Device, contents, device, device_of_kind, eventually, link, share, space, write_note,
 };
-use crate::{Error, Fingerprint, MAX_FAILURES, MemoryNetwork, PairingState, PairingUri};
+use crate::{
+    Error, Fingerprint, MAX_FAILURES, MemoryNetwork, OfferTarget, PairingState, PairingUri,
+};
 
 fn wrong(code: &PairingCode) -> PairingCode {
     let number: u32 = code.as_str().parse().unwrap();
@@ -71,7 +73,7 @@ async fn the_right_code_links_both_devices_without_sharing_any_profile() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn sharing_a_profile_clones_it_on_the_other_device_without_asking() {
+async fn sharing_a_profile_clones_it_when_there_is_no_choice_to_make() {
     let network = MemoryNetwork::new();
     let (a, b) = (device(&network, "Bureau"), device(&network, "Portable"));
     let work = a.create_space("travail", space(1));
@@ -113,7 +115,7 @@ async fn sharing_a_profile_clones_it_on_the_other_device_without_asking() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_profile_without_a_name_arrives_with_the_default_name() {
+async fn a_profile_without_a_name_arrives_with_the_name_of_its_offer() {
     let network = MemoryNetwork::new();
     let (a, b) = (device(&network, "Bureau"), device(&network, "Portable"));
     a.create_space("default", space(1));
@@ -128,110 +130,121 @@ async fn a_profile_without_a_name_arrives_with_the_default_name() {
     })
     .await;
     let cloned = b.profiles.profile_for(&space(1)).unwrap().unwrap();
-    // La doublure donne son nom par défaut à un profil sans nom
-    assert_eq!(b.profiles.name(&cloned).as_deref(), Some("Default profile"));
+    assert_eq!(b.profiles.name(&cloned).as_deref(), Some("Profil default"));
     assert!(b.profiles.icon(&cloned).is_none());
 }
 
-/// Deux appareils liés (`setup` prépare les profils de `b`), `a` offre son profil `profile`
-/// (un espace, deux notes) à `b`.
-async fn offer_with_b_default(
-    setup: impl FnOnce(&Device, &Device),
-    profile: &str,
-) -> (Device, Device) {
+/// `a` partage son profil `profile` (un espace, deux notes) avec `b`, lié, dont le profil
+/// courant « perso » a deux notes et n'est pas synchronisé : `b` doit choisir.
+async fn offer_to_choose(profile: &str) -> (Device, Device) {
     let network = MemoryNetwork::new();
     let (a, b) = (device(&network, "Bureau"), device(&network, "Portable"));
     let shared = a.create_space(profile, space(1));
+    a.profiles.set_name(profile, "Travail");
     write_note(&shared, "commune");
     write_note(&shared, "venue de A");
-    setup(&a, &b);
+    let own = b.profiles.add("perso");
+    b.profiles.set_name("perso", "Perso");
+    b.profiles.set_current("perso");
+    write_note(&own, "commune");
+    write_note(&own, "venue de B");
     link(&a, &b);
     a.engine.refresh().await.unwrap();
     b.engine.refresh().await.unwrap();
     a.engine.offer(profile.to_owned(), b.key()).await.unwrap();
+    eventually("profil proposé", || {
+        !b.engine.pending_profiles().is_empty()
+    })
+    .await;
     (a, b)
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_shared_default_profile_merges_into_the_default_profile_of_the_receiver() {
-    let (a, b) = offer_with_b_default(
-        |_, b| {
-            let own = b.profiles.add("default");
-            b.profiles.set_name("default", "Mon profil");
-            write_note(&own, "commune");
-            write_note(&own, "venue de B");
-        },
-        "default",
+fn received(device: &Device, into_existing: bool) -> bool {
+    device.has_event(
+        |event| matches!(event, SyncEvent::ProfileReceived { merged, .. } if *merged == into_existing),
     )
-    .await;
+}
 
-    eventually("profil fusionné", || {
-        b.has_event(|event| matches!(event, SyncEvent::ProfileReceived { merged: true, .. }))
-    })
-    .await;
-    eventually("notes de A chez B", || {
-        contents(&b.store("default")) == ["commune", "venue de A", "venue de B"]
-    })
-    .await;
-    // Aucun clone, le nom d'ici est gardé, les deux ont le même espace
-    assert_eq!(b.profiles.profiles().unwrap(), ["default"]);
-    assert_eq!(b.profiles.name("default").as_deref(), Some("Mon profil"));
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn nothing_is_received_before_the_user_chooses() {
+    // Le profil par défaut de A ne fait pas exception
+    let (a, b) = offer_to_choose("default").await;
+
+    let pending = b.engine.pending_profiles();
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending[0].offer.name, "Travail");
     assert_eq!(
-        b.profiles.profile_for(&space(1)).unwrap().as_deref(),
-        Some("default")
+        (pending[0].device, &pending[0].device_name),
+        (a.key(), &a.name)
     );
-    eventually("notes de B chez A", || {
-        contents(&a.store("default")) == ["commune", "venue de A", "venue de B"]
-    })
-    .await;
-    assert_eq!(a.profiles.profiles().unwrap(), ["default"]);
+    assert!(b.has_event(|event| matches!(event, SyncEvent::ProfileOffersChanged)));
+
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(b.profiles.profiles().unwrap(), ["perso"]);
+    assert_eq!(contents(&b.store("perso")), ["commune", "venue de B"]);
+    assert_eq!(contents(&a.store("default")), ["commune", "venue de A"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_profile_received_as_a_new_one_leaves_the_current_profile_alone() {
+    let (a, b) = offer_to_choose("default").await;
+
+    b.engine
+        .answer_profile_offer(a.key(), space(1), OfferTarget::NewProfile)
+        .await
+        .unwrap();
+
+    assert!(b.engine.pending_profiles().is_empty());
+    eventually("nouveau profil", || received(&b, false)).await;
+    let created = b.profiles.profile_for(&space(1)).unwrap().unwrap();
+    assert_ne!(created, "perso");
+    assert_eq!(b.profiles.name(&created).as_deref(), Some("Travail"));
+    assert_eq!(contents(&b.store(&created)), ["commune", "venue de A"]);
+    assert_eq!(contents(&b.store("perso")), ["commune", "venue de B"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_profile_received_into_the_current_one_merges_both_ways() {
+    let (a, b) = offer_to_choose("travail").await;
+
+    b.engine
+        .answer_profile_offer(a.key(), space(1), OfferTarget::Existing("perso".to_owned()))
+        .await
+        .unwrap();
+
+    let all = ["commune", "venue de A", "venue de B"];
+    eventually("profil fusionné", || received(&b, true)).await;
+    eventually("notes de A chez B", || contents(&b.store("perso")) == all).await;
+    eventually("notes de B chez A", || contents(&a.store("travail")) == all).await;
+    // Aucun profil créé, le nom d'ici est gardé
+    assert_eq!(b.profiles.profiles().unwrap(), ["perso"]);
+    assert_eq!(b.profiles.name("perso").as_deref(), Some("Perso"));
 
     // Les modifications passent dans les deux sens
-    write_note(&b.store("default"), "écrite chez B");
-    b.engine.local_change(&"default".to_owned());
-    eventually("B vers A", || contents(&a.store("default")).len() == 4).await;
-    write_note(&a.store("default"), "écrite chez A");
-    a.engine.local_change(&"default".to_owned());
-    eventually("A vers B", || contents(&b.store("default")).len() == 5).await;
+    write_note(&b.store("perso"), "écrite chez B");
+    b.engine.local_change(&"perso".to_owned());
+    eventually("B vers A", || contents(&a.store("travail")).len() == 4).await;
+    write_note(&a.store("travail"), "écrite chez A");
+    a.engine.local_change(&"travail".to_owned());
+    eventually("A vers B", || contents(&b.store("perso")).len() == 5).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_shared_profile_that_is_not_the_default_is_still_cloned() {
-    let (_a, b) = offer_with_b_default(
-        |_, b| {
-            let own = b.profiles.add("default");
-            write_note(&own, "venue de B");
-        },
-        "travail",
-    )
-    .await;
+async fn a_current_profile_already_synchronized_leaves_no_choice() {
+    let network = MemoryNetwork::new();
+    let (a, b) = (device(&network, "Bureau"), device(&network, "Portable"));
+    a.create_space("default", space(1));
+    b.create_space("default", space(9));
+    b.profiles.set_current("default");
+    link(&a, &b);
+    a.engine.refresh().await.unwrap();
+    b.engine.refresh().await.unwrap();
 
-    eventually("profil reçu", || {
-        b.has_event(|event| matches!(event, SyncEvent::ProfileReceived { merged: false, .. }))
-    })
-    .await;
-    let cloned = b.profiles.profile_for(&space(1)).unwrap().unwrap();
-    assert_ne!(cloned, "default");
-    assert_eq!(b.profiles.profiles().unwrap().len(), 2);
-    assert_eq!(contents(&b.store("default")), ["venue de B"]);
-}
+    a.engine.offer("default".to_owned(), b.key()).await.unwrap();
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_default_profile_already_synchronized_elsewhere_is_not_merged() {
-    let (_a, b) = offer_with_b_default(
-        |_, b| {
-            b.create_space("default", space(9));
-        },
-        "default",
-    )
-    .await;
-
-    eventually("clone reçu", || {
-        b.has_event(|event| matches!(event, SyncEvent::ProfileReceived { merged: false, .. }))
-    })
-    .await;
-    let cloned = b.profiles.profile_for(&space(1)).unwrap().unwrap();
-    assert_ne!(cloned, "default");
+    eventually("nouveau profil", || received(&b, false)).await;
+    let created = b.profiles.profile_for(&space(1)).unwrap().unwrap();
+    assert_ne!(created, "default");
     assert_eq!(
         b.profiles.profile_for(&space(9)).unwrap().as_deref(),
         Some("default")
@@ -239,22 +252,46 @@ async fn a_default_profile_already_synchronized_elsewhere_is_not_merged() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_shared_default_profile_is_cloned_when_the_receiver_has_no_default() {
-    let (_a, b) = offer_with_b_default(
-        |_, b| {
-            b.profiles.add("autre");
-        },
-        "default",
-    )
-    .await;
+async fn a_synchronized_profile_or_a_settled_offer_is_refused() {
+    let (a, b) = offer_to_choose("travail").await;
+    b.create_space("autre", space(9));
 
-    eventually("clone reçu", || {
-        b.has_event(|event| matches!(event, SyncEvent::ProfileReceived { merged: false, .. }))
+    let synced = OfferTarget::Existing("autre".to_owned());
+    let refused = b
+        .engine
+        .answer_profile_offer(a.key(), space(1), synced)
+        .await;
+    assert!(matches!(refused, Err(Error::UnknownOffer)), "{refused:?}");
+    // Toujours en attente : l'utilisateur peut encore choisir
+    assert_eq!(b.engine.pending_profiles().len(), 1);
+
+    let unknown = b
+        .engine
+        .answer_profile_offer(a.key(), space(2), OfferTarget::NewProfile)
+        .await;
+    assert!(matches!(unknown, Err(Error::UnknownOffer)), "{unknown:?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_unanswered_offer_leaves_with_its_device_and_comes_back_with_it() {
+    let (a, b) = offer_to_choose("travail").await;
+
+    a.engine.set_paused(true).await.unwrap();
+    eventually("proposition retirée", || {
+        b.engine.pending_profiles().is_empty()
     })
     .await;
-    let cloned = b.profiles.profile_for(&space(1)).unwrap().unwrap();
-    assert_ne!(cloned, "default");
-    assert_eq!(b.profiles.profiles().unwrap().len(), 2);
+
+    a.engine.set_paused(false).await.unwrap();
+    eventually("proposition revenue", || {
+        b.engine.pending_profiles().len() == 1
+    })
+    .await;
+    b.engine
+        .answer_profile_offer(a.key(), space(1), OfferTarget::NewProfile)
+        .await
+        .unwrap();
+    eventually("nouveau profil", || received(&b, false)).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

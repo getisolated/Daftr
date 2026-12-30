@@ -28,6 +28,7 @@ import { ThemeService } from './core/services/theme.service';
 import { ProfilesService } from './core/services/profiles.service';
 import { ConfirmDialogAction, ConfirmDialogComponent } from './shared/ui/confirm-dialog.component';
 import { ToastStackComponent } from './shared/ui/toast-stack.component';
+import { ProfileOfferDialogComponent } from './features/sync/profile-offer-dialog.component';
 import { SyncScreenComponent } from './features/sync/sync-screen.component';
 import { CollectionSyncService } from './core/services/collection-sync.service';
 import { SyncService } from './core/services/sync.service';
@@ -43,6 +44,7 @@ import { findSampleNotesToGather } from './core/utils/sample-notes.util';
   imports: [
     TabsBarComponent, EditorComponent, PaletteComponent, HomeComponent, SettingsComponent, SidebarComponent, ZenSidebarComponent, FormattingBarComponent,
     BacklinksPanelComponent, ConfirmDialogComponent, ToastStackComponent, SyncScreenComponent,
+    ProfileOfferDialogComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -91,6 +93,9 @@ import { findSampleNotesToGather } from './core/utils/sample-notes.util';
       }
       @if (syncScreenOpen()) {
         <app-sync-screen />
+      }
+      @if (profileOffer(); as offer) {
+        <app-profile-offer-dialog [offer]="offer" [currentProfileId]="offerCurrentProfileId()" />
       }
       <app-toast-stack
         [toasts]="toasts.toasts()"
@@ -187,6 +192,8 @@ export class AppComponent implements OnInit, OnDestroy {
     this.formattingBar.visible() && this.activeNoteId() !== null && !this.formattingBar.previewOnly());
   readonly formattingBarPosition = this.formattingBar.position;
   readonly syncScreenOpen = this.sync.screenOpen;
+  readonly profileOffer = this.sync.profileOffer;
+  readonly offerCurrentProfileId = this.sync.offerCurrentProfileId;
 
   /** The read-only quick notes document has no identity of its own to be linked to. */
   readonly backlinksShown = computed(() => {

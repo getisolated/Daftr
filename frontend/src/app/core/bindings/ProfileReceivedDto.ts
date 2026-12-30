@@ -2,13 +2,12 @@
 import type { LinkedDeviceDto } from "./LinkedDeviceDto";
 
 /**
- * Un profil partagé accepté d'office, clone du profil d'un autre appareil (événement
- * `sync:profile-received`). L'interface affiche « Profil “X” reçu depuis A » avec un bouton
- * pour basculer dessus.
+ * Un profil partagé par un autre appareil est arrivé (événement `sync:profile-received`).
+ * L'interface affiche « Profil “X” reçu depuis A » avec un bouton pour basculer dessus.
  */
 export type ProfileReceivedDto = { 
 /**
- * Le profil créé ici.
+ * Le profil qui l'a reçu ici.
  */
 profileId: string, 
 /**
@@ -20,7 +19,6 @@ name: string,
  */
 device: LinkedDeviceDto, 
 /**
- * Le profil par défaut de l'autre appareil a été fusionné avec le profil par défaut d'ici
- * (aucun profil créé) : `profile_id` est alors le profil existant.
+ * Il a été fusionné avec un profil existant, `profile_id` (aucun profil créé).
  */
 merged: boolean, };
