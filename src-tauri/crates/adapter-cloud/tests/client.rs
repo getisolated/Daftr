@@ -1,5 +1,8 @@
 //! Le client face au serveur de test, puis face à des serveurs qui répondent n'importe quoi.
 
+// `allow-unwrap-in-tests` ne couvre pas les fonctions d'aide d'un test d'intégration
+#![allow(clippy::unwrap_used)]
+
 use std::time::Duration;
 
 use adapter_cloud::crypto::{Content, Holder, LinkSecret, ObjectName, RecoveryKey, VaultKeys};
