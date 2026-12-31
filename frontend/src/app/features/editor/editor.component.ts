@@ -38,6 +38,7 @@ import { TranslationKey } from '../../core/i18n/translations';
 import { NoteExportService } from '../../core/services/note-export.service';
 import { PendingSavesService } from '../../core/services/pending-saves.service';
 import { noteExportMenu } from '../../core/utils/export-menu.util';
+import { TABLE_ACTION_PREFIX, tableMenu } from '../../core/utils/table-menu.util';
 import { FoldersService } from '../../core/services/folders.service';
 import { AppSettings, QUICK_NOTE_TAG } from '../../core/models/settings.model';
 import { slashCommandExtensions, slashPlaceholder } from '../../shared/codemirror/slash-commands';
@@ -48,6 +49,7 @@ import {
   DEFAULT_OCCURRENCE_OPTIONS, OccurrenceOptions, occurrenceSelection, selectAllMatches, selectNextMatch,
 } from '../../shared/codemirror/occurrence-selection';
 import { TableAction, applyTableAction, describeTableAtCursor, formatTableAtCursor, tableExtensions } from '../../shared/codemirror/table-extension';
+import { tableInsertButtons } from '../../shared/codemirror/table-insert-buttons';
 import { NotesService } from '../../core/services/notes.service';
 import { LinkRenameService } from '../../core/services/link-rename.service';
 import { SettingsService } from '../../core/services/settings.service';
@@ -98,6 +100,10 @@ const SAVE_DEBOUNCE_MS = 1000;
 
 /** How long "Changed on <device>" stays after the open note received changes from another device. */
 const REMOTE_CHANGE_BADGE_MS = 8000;
+
+/** Same drawings as in the formatting bar and on the hovered quick note. */
+const ICON_DRAFT = 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z';
+const ICON_CONVERT = 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 18v-6M9 15h6';
 
 @Component({
   selector: 'app-editor',
@@ -825,6 +831,7 @@ export class EditorComponent implements OnDestroy, OnChanges {
       markdownDecorationPlugin,
       ...slashCommandExtensions,
       ...tableExtensions,
+      tableInsertButtons,
       noteLinkCompletion({
         notes: () => this.notes.notes().filter(n => !n.tags.includes(QUICK_NOTE_TAG)),
         folders: () => this.folders.folders(),
@@ -1057,28 +1064,18 @@ export class EditorComponent implements OnDestroy, OnChanges {
         event.preventDefault();
         const t = this.i18n.t;
         const items: ContextMenuEntry[] = [
-          { id: 'draft', label: t('editor.menu.toggleDraft'), shortcut: this.shortcutLabel('editor.draft') },
+          { id: 'draft', label: t('editor.menu.toggleDraft'), icon: ICON_DRAFT, shortcut: this.shortcutLabel('editor.draft') },
         ];
         const quickNoteId = this.quickNoteAt(event);
 
         if (quickNoteId !== null) {
-          items.push({ divider: true }, { id: `quick:convert:${quickNoteId}`, label: t('editor.quickNote.convert') });
+          items.push({ divider: true }, { id: `quick:convert:${quickNoteId}`, label: t('editor.quickNote.convert'), icon: ICON_CONVERT });
         }
 
         const table = this.editorView ? describeTableAtCursor(this.editorView.state) : null;
 
         if (table) {
-          items.push(
-            { divider: true },
-            { id: 'table:addRow', label: t('editor.menu.table.insertRowBelow') },
-            { id: 'table:deleteRow', label: t('editor.menu.table.deleteRow'), disabled: table.row === 0 },
-            { id: 'table:addColumn', label: t('editor.menu.table.insertColumnRight') },
-            { id: 'table:deleteColumn', label: t('editor.menu.table.deleteColumn'), disabled: table.columnCount <= 1 },
-            { divider: true },
-            { id: 'table:alignLeft', label: t('editor.menu.table.alignLeft') },
-            { id: 'table:alignCenter', label: t('editor.menu.table.alignCenter') },
-            { id: 'table:alignRight', label: t('editor.menu.table.alignRight') },
-          );
+          items.push({ divider: true }, ...tableMenu(t, table));
         }
 
         if (this.noteExport.canExport(this.activeNote()?.id ?? null)) {
@@ -1103,8 +1100,8 @@ export class EditorComponent implements OnDestroy, OnChanges {
     } else if (id === 'draft' && view) {
       toggleDraft(view);
       view.focus();
-    } else if (id.startsWith('table:') && view) {
-      applyTableAction(view, id.slice('table:'.length) as TableAction);
+    } else if (id.startsWith(TABLE_ACTION_PREFIX) && view) {
+      applyTableAction(view, id.slice(TABLE_ACTION_PREFIX.length) as TableAction);
     }
   }
 

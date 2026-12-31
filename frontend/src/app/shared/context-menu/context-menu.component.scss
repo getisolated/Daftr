@@ -135,4 +135,9 @@
     0 8px 30px rgba(0, 0, 0, 0.5),
     0 0 0 1px rgba(var(--daftr-hover-rgb), 0.04);
   animation: ctxIn 0.1s cubic-bezier(0.16, 1, 0.3, 1);
+
+  &.opens-left {
+    left: auto;
+    right: 100%;
+  }
 }
