@@ -3,13 +3,15 @@
 //! Toute valeur venant du disque ou du renderer passe par [`RawSettings`] puis
 //! [`sanitize_settings`] : le reste de l'application ne voit que des réglages valides.
 
+mod image_host;
 mod options;
 mod raw;
 mod sanitize;
 mod theme;
 
 pub use options::{
-    FormattingBarMode, FormattingBarPosition, FormattingBarStyle, LineBreaks, ShortcutMode,
+    FormattingBarMode, FormattingBarPosition, FormattingBarStyle, LineBreaks, RemoteImages,
+    ShortcutMode,
 };
 pub use raw::{RawPosition, RawSettings};
 pub use sanitize::sanitize_settings;
@@ -105,10 +107,17 @@ pub struct AppSettings {
     pub open_in_preview: bool,
     /// Une note ouverte sans être modifiée occupe un onglet temporaire, remplacé par la suivante.
     pub temporary_tabs: bool,
+    /// Section des tags dans la barre latérale.
+    pub show_tags: bool,
     /// En mode zen, la fenêtre reste au premier plan, au-dessus des autres applications.
     pub zen_always_on_top: bool,
     /// Dossiers jamais listés dans les collections (les dossiers cachés sont toujours ignorés).
     pub collections_exclude: Vec<String>,
+    /// Images d'Internet que les notes peuvent charger.
+    pub remote_images: RemoteImages,
+    /// Sites autorisés par [`RemoteImages::AllowList`] : `exemple.com`, `*.exemple.com`,
+    /// `localhost:8080`. Le renderer les écrit dans la Content-Security-Policy de la page.
+    pub remote_images_allowed: Vec<String>,
     /// Dernière position choisie pour l'overlay ; `None` tant qu'il n'a pas été déplacé.
     pub overlay_position: Option<Position>,
     /// Serveur MCP local (accès des IA aux notes) démarré.
@@ -181,8 +190,11 @@ impl Default for AppSettings {
             hide_scrollbar: false,
             open_in_preview: false,
             temporary_tabs: true,
+            show_tags: true,
             zen_always_on_top: false,
             collections_exclude: DEFAULT_COLLECTION_EXCLUDES.map(str::to_owned).to_vec(),
+            remote_images: RemoteImages::All,
+            remote_images_allowed: Vec::new(),
             overlay_position: None,
             mcp_enabled: false,
             mcp_port: DEFAULT_MCP_PORT,

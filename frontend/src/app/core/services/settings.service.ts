@@ -16,16 +16,18 @@ export class SettingsService implements OnDestroy {
   private readonly unsubscribers: (() => void)[];
 
   readonly settings = this._settings.asReadonly();
+  /** Resolves once the settings are read, or could not be. */
+  readonly ready: Promise<void>;
   readonly isOpen = this._isOpen.asReadonly();
   /** False until the main process answered: before that, `settings` only holds the defaults. */
   readonly loaded = this._loaded.asReadonly();
-  /** Category the editor scrolls to when it opens (`openAt`), `null` for the top. */
+  /** Category the panel shows when it opens (`openAt`), `null` for the last area shown. */
   readonly openedCategory = this._openedCategory.asReadonly();
   /** Accelerator in effect for every rebindable in-app shortcut, by shortcut id (defaults depend on the platform). */
   readonly appShortcuts = computed(() => resolveAppShortcuts(this._settings().appShortcuts, this.platform));
 
   constructor() {
-    this.load();
+    this.ready = this.load().catch((error: unknown) => console.error('[Settings] Load failed:', error));
     // Keeps every window in sync (e.g. the overlay picks up "Enter to send" changed from the main app)
     this.unsubscribers = [
       this.bridge.onSettingsChanged(settings => this._settings.set(settings)),
@@ -72,6 +74,15 @@ export class SettingsService implements OnDestroy {
   }
 
   close(): void { this._isOpen.set(false); }
+
+  /** The panel stays beside the page: the same button or shortcut shows and hides it. */
+  toggle(): void {
+    if (this.isOpen()) {
+      this.close();
+    } else {
+      this.open();
+    }
+  }
 
   ngOnDestroy(): void {
     this.unsubscribers.forEach(unsubscribe => unsubscribe());

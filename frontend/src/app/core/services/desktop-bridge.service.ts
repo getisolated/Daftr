@@ -214,6 +214,11 @@ export class DesktopBridgeService {
     return this.available ? call<UpdateInfo | null>('update_get_info') : null;
   }
 
+  /** Looks for an update right away; null = up to date. Rejects when the check fails (offline…). */
+  async checkForUpdate(): Promise<UpdateInfo | null> {
+    return this.available ? call<UpdateInfo | null>('update_check') : null;
+  }
+
   async applyUpdate(): Promise<void> {
     if (this.available) {
       await call('update_apply');

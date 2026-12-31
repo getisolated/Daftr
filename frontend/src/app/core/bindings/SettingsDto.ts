@@ -119,9 +119,21 @@ temporaryTabs: boolean,
  */
 zenAlwaysOnTop: boolean, 
 /**
+ * Tags dans la barre latérale.
+ */
+showTags: boolean, 
+/**
  * Dossiers ignorés des collections.
  */
 collectionsExclude: Array<string>, 
+/**
+ * Images d'Internet que les notes peuvent charger.
+ */
+remoteImages: 'all' | 'none' | 'allowList', 
+/**
+ * Sites de la liste blanche des images.
+ */
+remoteImagesAllowed: Array<string>, 
 /**
  * Position de l'overlay (gérée par le processus principal).
  */

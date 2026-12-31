@@ -161,6 +161,28 @@ fn keeps_the_current_excludes_when_the_value_is_not_a_list() {
 }
 
 #[test]
+fn keeps_the_known_image_policies_and_clean_sites() {
+    let result = sanitize(RawSettings {
+        remote_images: text("allowList"),
+        remote_images_allowed: Some(vec![
+            text("https://example.com/a.png"),
+            text("example.com"),
+            None,
+            text("x.com; script-src *"),
+        ]),
+        ..RawSettings::default()
+    });
+    let unknown = sanitize(RawSettings {
+        remote_images: text("some"),
+        ..RawSettings::default()
+    });
+
+    assert_eq!(result.remote_images, RemoteImages::AllowList);
+    assert_eq!(result.remote_images_allowed, ["example.com"]);
+    assert_eq!(unknown.remote_images, RemoteImages::All);
+}
+
+#[test]
 fn clamps_the_overlay_size() {
     let result = sanitize(RawSettings {
         overlay_width: Some(10.0),

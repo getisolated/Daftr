@@ -14,6 +14,7 @@ import { ScrollLead } from '../../core/utils/scroll-lead.util';
 import { ImageResolver, createMarkdownRenderer, renderMarkdown } from '../../shared/markdown/markdown-renderer';
 import { highlightCodeBlocks, renderMermaidBlocks } from '../../shared/markdown/preview-enhancers';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { ImagePolicyService } from '../../core/services/image-policy.service';
 import { SettingsService } from '../../core/services/settings.service';
 import { ThemeService } from '../../core/services/theme.service';
 
@@ -49,6 +50,7 @@ export class MarkdownPreviewComponent {
   private readonly theme = inject(ThemeService);
   private readonly i18n = inject(I18nService);
   private readonly settingsService = inject(SettingsService);
+  private readonly imagePolicy = inject(ImagePolicyService);
 
   readonly content = input('');
   /** Whether a link target exists (same rule as the editor): broken local links are drawn in red. */
@@ -85,7 +87,11 @@ export class MarkdownPreviewComponent {
   private readonly renderer = computed(() => createMarkdownRenderer({ linkStatus: this.linkStatus(), t: this.i18n.t, lineBreaks: this.settingsService.settings().lineBreaks }));
 
   /** Sanitized by DOMPurify in renderMarkdown, so Angular's own (stricter) sanitizer must not strip the classes and inputs. */
-  protected readonly html = computed<SafeHtml>(() => this.sanitizer.bypassSecurityTrustHtml(renderMarkdown(this.renderer(), this.content(), this.resolveImage() ?? undefined)));
+  protected readonly html = computed<SafeHtml>(() => {
+    // Rendered again when the allowed images change: those now refused disappear
+    this.imagePolicy.applied();
+    return this.sanitizer.bypassSecurityTrustHtml(renderMarkdown(this.renderer(), this.content(), this.resolveImage() ?? undefined));
+  });
 
   constructor() {
     // A new rendering moves the scroll by itself

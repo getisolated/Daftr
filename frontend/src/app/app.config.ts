@@ -1,4 +1,5 @@
-import { ApplicationConfig, ErrorHandler, Injectable } from '@angular/core';
+import { ApplicationConfig, ErrorHandler, Injectable, inject, provideAppInitializer } from '@angular/core';
+import { ImagePolicyService } from './core/services/image-policy.service';
 
 @Injectable()
 class GlobalErrorHandler implements ErrorHandler {
@@ -10,5 +11,7 @@ class GlobalErrorHandler implements ErrorHandler {
 export const appConfig: ApplicationConfig = {
   providers: [
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
+    // Before the first note is rendered: an image already requested cannot be refused any more
+    provideAppInitializer(() => inject(ImagePolicyService).start()),
   ]
 };

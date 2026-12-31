@@ -87,8 +87,15 @@ pub struct SettingsDto {
     pub temporary_tabs: bool,
     /// Fenêtre au premier plan en mode zen.
     pub zen_always_on_top: bool,
+    /// Tags dans la barre latérale.
+    pub show_tags: bool,
     /// Dossiers ignorés des collections.
     pub collections_exclude: Vec<String>,
+    /// Images d'Internet que les notes peuvent charger.
+    #[ts(type = "'all' | 'none' | 'allowList'")]
+    pub remote_images: &'static str,
+    /// Sites de la liste blanche des images.
+    pub remote_images_allowed: Vec<String>,
     /// Position de l'overlay (gérée par le processus principal).
     pub overlay_position: Option<OverlayPositionDto>,
     /// Serveur MCP activé.
@@ -138,8 +145,11 @@ impl From<&AppSettings> for SettingsDto {
             hide_scrollbar: settings.hide_scrollbar,
             open_in_preview: settings.open_in_preview,
             temporary_tabs: settings.temporary_tabs,
+            show_tags: settings.show_tags,
             zen_always_on_top: settings.zen_always_on_top,
             collections_exclude: settings.collections_exclude.clone(),
+            remote_images: settings.remote_images.as_str(),
+            remote_images_allowed: settings.remote_images_allowed.clone(),
             overlay_position: settings
                 .overlay_position
                 .map(|p| OverlayPositionDto { x: p.x, y: p.y }),

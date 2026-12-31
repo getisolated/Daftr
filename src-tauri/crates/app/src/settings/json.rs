@@ -43,8 +43,11 @@ pub fn raw_from_json(value: &Value) -> RawSettings {
         hide_scrollbar: flag("hideScrollbar"),
         open_in_preview: flag("openInPreview"),
         temporary_tabs: flag("temporaryTabs"),
+        show_tags: flag("showTags"),
         zen_always_on_top: flag("zenAlwaysOnTop"),
-        collections_exclude: object.get("collectionsExclude").and_then(exclude_items),
+        collections_exclude: object.get("collectionsExclude").and_then(text_items),
+        remote_images: text("remoteImages"),
+        remote_images_allowed: object.get("remoteImagesAllowed").and_then(text_items),
         overlay_position: object
             .get("overlayPosition")
             .map_or(RawPosition::Absent, position),
@@ -68,7 +71,7 @@ fn shortcut_entries(value: &Value) -> Option<Vec<(String, Option<String>)>> {
     )
 }
 
-fn exclude_items(value: &Value) -> Option<Vec<Option<String>>> {
+fn text_items(value: &Value) -> Option<Vec<Option<String>>> {
     let items = value.as_array()?;
     Some(
         items
@@ -117,8 +120,11 @@ pub fn settings_to_json(settings: &AppSettings) -> Value {
         "hideScrollbar": settings.hide_scrollbar,
         "openInPreview": settings.open_in_preview,
         "temporaryTabs": settings.temporary_tabs,
+        "showTags": settings.show_tags,
         "zenAlwaysOnTop": settings.zen_always_on_top,
         "collectionsExclude": settings.collections_exclude,
+        "remoteImages": settings.remote_images.as_str(),
+        "remoteImagesAllowed": settings.remote_images_allowed,
         "overlayPosition": settings.overlay_position.map(|p| json!({ "x": p.x, "y": p.y })),
         "mcpEnabled": settings.mcp_enabled,
         "mcpPort": settings.mcp_port,
@@ -150,7 +156,10 @@ mod tests {
             global_shortcut_physical_key: Some("Digit1".to_owned()),
             word_wrap: false,
             line_breaks: domain::settings::LineBreaks::Text,
+            show_tags: false,
             zen_always_on_top: true,
+            remote_images: domain::settings::RemoteImages::AllowList,
+            remote_images_allowed: vec!["*.example.com".to_owned()],
             show_menu_bar_icon: false,
             mcp_enabled: true,
             mcp_port: 40000,

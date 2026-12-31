@@ -2,6 +2,7 @@
 // Dark is the default (no attribute yet = dark); `data-theme` is set on <html> by ThemeService and,
 // before Angular boots, by the inline script of index.html. To add a theme: copy a block below and register it
 // in theme.model.ts, settings-schema.ts (electron), main.ts (window background) and index.html.
+// `data-theme-preview` gives the tokens of a theme to one element only (theme tiles of the settings).
 // Theme-independent tokens. Monospace: Consolas first keeps Windows unchanged; ui-monospace (SF Mono in WebKit) then
 // Menlo (present on every Mac) give macOS a native look without bundling a font file.
 :root {
@@ -11,6 +12,7 @@
 }
 
 :root,
+[data-theme-preview='dark'],
 :root[data-theme='dark'] {
   color-scheme: dark;
   // Brand colour of the Daftr logotype (settings): white on dark themes, the brand purple on light ones
@@ -85,6 +87,7 @@
 }
 
 // "Default Light Modern"
+[data-theme-preview='light'],
 :root[data-theme='light'] {
   color-scheme: light;
   --daftr-brand: #5b3fa3;
@@ -151,6 +154,7 @@
 }
 
 // Solarized Light (Ethan Schoonover's palette)
+[data-theme-preview='solarized-light'],
 :root[data-theme='solarized-light'] {
   color-scheme: light;
   --daftr-brand: #5b3fa3;
@@ -217,6 +221,7 @@
 }
 
 // Composed for the app: lavender-tinted whites, violet accents
+[data-theme-preview='violet-light'],
 :root[data-theme='violet-light'] {
   color-scheme: light;
   --daftr-brand: #5b3fa3;
@@ -283,6 +288,7 @@
 }
 
 // GitHub Light (Primer)
+[data-theme-preview='github-light'],
 :root[data-theme='github-light'] {
   color-scheme: light;
   --daftr-brand: #5b3fa3;
@@ -349,6 +355,7 @@
 }
 
 // GitHub Dark Dimmed (Primer)
+[data-theme-preview='github-dark-dimmed'],
 :root[data-theme='github-dark-dimmed'] {
   color-scheme: dark;
   --daftr-brand: #ffffff;

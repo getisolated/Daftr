@@ -49,7 +49,7 @@
 
 ### Updates and data
 
-Daftr checks for updates at startup and every hour, and offers them in a popup. Turn on **Settings → Automatic Updates** to download them in the background and install them when the app closes. On macOS the updater replaces `Daftr.app` in place, and on Linux the AppImage itself or the `.deb` (reinstalled after asking for your password), so the steps above are needed only once.
+Daftr checks for updates at startup and every hour, and offers them in a popup. **Settings → Check For Updates** looks for one right away. Turn on **Settings → Automatic Updates** to download them in the background and install them when the app closes. On macOS the updater replaces `Daftr.app` in place, and on Linux the AppImage itself or the `.deb` (reinstalled after asking for your password), so the steps above are needed only once.
 
 Your data stays on your machine: notes live in a SQLite database and settings in a JSON file, both under `%APPDATA%\daftr` on Windows, `~/Library/Application Support/daftr` on macOS and `~/.local/share/daftr` on Linux.
 
@@ -64,7 +64,7 @@ Each [profile](#profiles) has its own database in that folder: the default profi
 - **Full-text search** — instant search across every note (SQLite FTS5), from the command palette (`Ctrl+Shift+F`). Find & replace inside a note (`Ctrl+F` / `Ctrl+H`) with match case, whole word and regular expressions, and the list of matches.
 - **Command palette** — `F1` to search notes, commands and tags.
 - **Folders** — a VS Code-like tree: create, rename, delete, drag & drop notes and folders, multi-select (`Ctrl+click` / `Shift+click`), *Move To…*, *Empty*, a color per folder. Hover a folder for its **+** button: a new note right in that folder. Double-click the empty area of the tree for a new note. New notes land in `Inbox`.
-- **Tags** — organize notes with tags and filter from the sidebar.
+- **Tags** — organize notes with tags and filter from the sidebar. **Settings → Appearance → Tags In Sidebar** hides them.
 - **Backlinks & graph** — link notes with `[label](Folder/Note title)` (autocompleted) or `note://ID`. A panel under the editor lists the notes linking to the active one; the home page draws an Obsidian-like graph of all links (zoom, pan, drag, click to open, colored by folder). `Ctrl+click` follows a link.
 - **Collections** — open folders of markdown files from your disk (a repository's docs, for instance) next to your notes. Hover a folder (or the collection itself) for its **+** button: a new `.md` file right in it. Files open in tabs, save to disk, reload when changed by another program, and are found by the palette search. Right-click a file, a folder or a multi-selection (`Ctrl+click` / `Shift+click`) and *Copy To…* to copy them into your notes, folder structure included: each note is titled after its file, and the links between the copied files keep working. Links to a chapter (`#heading`, `guide.md#heading`) scroll to it, in the source (`Ctrl+click`) as in the preview. `.md` files open with Daftr from the Explorer or the Finder.
 - **Tabs** — drag & drop reordering, pinning, session restore.
@@ -73,7 +73,8 @@ Each [profile](#profiles) has its own database in that folder: the default profi
 - **Quick-note overlay** — a global shortcut (`Ctrl+Alt+Q` by default, `⌥⌘Q` on macOS) pops a small always-on-top window anywhere on screen. Notes sent from it are gathered in a single *Quick notes* document, where each one can be copied, edited, deleted or converted into a regular note (filed in *Inbox* if it has no folder).
 - **Copy & export** — copy a note as markdown, export it as Markdown, standalone HTML or PDF (Windows and macOS; A4 pages, rendered like the preview: tables, colored code, Mermaid diagrams). Export a folder, or a multi-selection of notes and folders, as a ZIP of `.md` files or of PDF files.
 - **Themes** — Dark (default), Light, GitHub Light, Solarized Light, Violet Light, GitHub Dark Dimmed, or *System* following the OS. `Ctrl+K Ctrl+T` previews them live.
-- **Settings** — a VS Code-like settings editor (`Ctrl+,`) with search, categories and reset to default. Every shortcut can be rebound there.
+- **Settings** — a panel beside the page (`Ctrl+,` shows and hides it): your notes stay visible and usable, so every change shows at once. Six areas (General, Appearance, Editor, Quick Note, Connections, Shortcuts), a search across all of them, themes shown as miniatures, and a reset to default on each modified setting. Every shortcut can be rebound there.
+- **Internet images** — **Settings → General → Security** chooses which images the notes may load from the Internet: all (default), none, or only those of an allow list (`example.com`, `*.example.com`). The web view itself blocks the others, in the preview and in PDF exports; the images of your collections always show. Allowing more takes a reload of the window, offered on the spot.
 - **System tray / menu bar** — closing the window keeps Daftr running in the tray; optional launch at Windows startup. On macOS it stays in the Dock and the menu bar (`⇧⌘W` closes the window the same way), `⌘Q` quits, and *Launch at login* is optional; the menu bar icon can be turned off in Settings (Daftr keeps running in the Dock).
 - **Languages** — English and French; the first launch follows the OS locale.
 - **Profiles** — separate sets of notes, folders and collections (work, personal…), each with an optional name, a round icon (any image, cropped and resized) and an optional master password asked when it opens. Hover the profile item above **Settings** in the sidebar to switch, create or configure a profile. Right-click a note, a folder, a multi-selection or a collection and *Transfer to Profile* to move them to another profile. Settings, themes and shortcuts are shared. See [Profiles](#profiles).
@@ -82,7 +83,7 @@ Each [profile](#profiles) has its own database in that folder: the default profi
 
 ## Keyboard shortcuts
 
-Every shortcut below is a default and can be rebound in **Settings → Keyboard Shortcuts**.
+Every shortcut below is a default and can be rebound in **Settings → Shortcuts**.
 
 | Windows                              | macOS                        | Action |
 | ------------------------------------ | ---------------------------- | ------ |
@@ -133,15 +134,15 @@ Daftr starts on the last profile used. The first one, the *default profile*, hol
 
 Daftr syncs your notes between your own computers **over the local network only**: no server, no account, nothing goes through the Internet, and connections from or to an address outside the local network are refused. Two devices sync while they are on, on the same network; changes made in between wait and leave as soon as they meet again. Settings and themes are not synced; folder collections sync only if you share them (below).
 
-1. **Link the devices, once.** Open **Synchronization** (the profile menu, the *N collections to set up* row of the Collections section, or **Settings → Sync → Open Synchronization**). The right side always shows a 6-digit code and a QR code, valid 5 minutes and renewed by themselves. On the other device, open Synchronization too, choose **Enter a code** and type the six digits (paste works, spaces are ignored). On networks that hide devices from each other (some Wi-Fi or company networks), also type the IP address shown under the code. The code is checked without ever being sent, and a new one is drawn after 10 wrong attempts. Linking only makes the two devices trust each other: nothing is shared yet, and both can then share with the other.
+1. **Link the devices, once.** Open **Synchronization** (the profile menu, the *N collections to set up* row of the Collections section, or **Settings → Connections → Open Synchronization**). The right side always shows a 6-digit code and a QR code, valid 5 minutes and renewed by themselves. On the other device, open Synchronization too, choose **Enter a code** and type the six digits (paste works, spaces are ignored). On networks that hide devices from each other (some Wi-Fi or company networks), also type the IP address shown under the code. The code is checked without ever being sent, and a new one is drawn after 10 wrong attempts. Linking only makes the two devices trust each other: nothing is shared yet, and both can then share with the other.
 2. **Switch on what to share.** The left side is a table: a row for the profile and one per folder collection of the selected profile, a column of switches per linked device. Switching a profile on gives the other device a **copy of it**, with no question asked (same name and icon; a profile with a master password is shared too, but the password is not sent: the copy has none). It shows a notice *Profile “X” received from A* with **Switch**, which opens that profile. Switching a collection on offers it: the other device sees it as a **To set up** row (a dashed border) and nothing is written to its disk until it picks the profile and the folder and chooses **Activate** (a folder that already holds notes is merged); **Ignore** refuses it. A dot on the profile item and on **Synchronization…** in its menu tells that collections are still to set up.
 3. **Then it is automatic.** A note edited on one device shows up on the other within seconds, whatever profile is open on each side, locked ones included. Edits made on both sides merge by themselves, with no conflict dialog; the open note gets them without losing what you are typing, with a *Changed on <device>* badge.
 
 - **Collections** — right-click a folder collection → **Sync with…** to switch on the devices that receive it, without opening Synchronization. Only the `.md` files are shared (never the other files of the folder); a deleted file goes to the recycle bin of the other device; a file changed on both sides is kept twice (`name (conflit <device>).md`) with a banner to keep one version or compare.
 - **Devices** — in Synchronization, each linked device shows its icon (laptop or desktop), its name and the start of its key (e.g. `4F2A-9C1B`) to tell two devices of the same name apart. A third device linked to a single one of them gets everything through it.
-- **Pause** — **Settings → Sync → Pause** stops everything (no listening, no connection); your changes leave when you resume. **Sync Now** retries at once. The sync screen header shows the state (up to date, syncing, no device on this network, paused, error with its cause); the sidebar only shows a row above the profile item for a problem (no device on this network, error).
+- **Pause** — **Settings → Connections → Pause** stops everything (no listening, no connection); your changes leave when you resume. **Sync Now** retries at once. The sync screen header shows the state (up to date, syncing, no device on this network, paused, error with its cause); the sidebar only shows a row above the profile item for a problem (no device on this network, error).
 - **Remove a device** — **Remove Device** in the Devices list of Synchronization stops it for every profile and collection, for good: linking it again takes a new code. **The notes already copied to that device stay there.** The removed device is told as soon as it connects (at once if it is online) and unlinks itself too, keeping its own notes.
-- **Port** — TCP `47820` by default (**Settings → Sync → Port**), plus mDNS (UDP `5353`) to find the devices.
+- **Port** — TCP `47820` by default (**Settings → Connections → Port**), plus mDNS (UDP `5353`) to find the devices.
 
 Firewall:
 
@@ -159,7 +160,7 @@ Firewall:
 
 ## Connect an AI (MCP)
 
-1. Open **Settings → AI (MCP)** and turn on **MCP Server**. Daftr generates an access token and starts the server on `http://127.0.0.1:38427/mcp` (the port can be changed there; the status line tells if it is already taken).
+1. Open **Settings → Connections** and turn on **MCP Server**. Daftr generates an access token and starts the server on `http://127.0.0.1:38427/mcp` (the port can be changed there; the status line tells if it is already taken).
 2. Copy the snippet for your client from the same page:
    - **Claude Code**: run the command in a terminal:
      ```bash
@@ -262,7 +263,7 @@ frontend/src/app/
   shared/
     codemirror/              # Highlight style, markdown decorations, widgets, link navigation
     context-menu/            # Reusable context menu component
-    ui/                      # Themed checkbox, select, confirm dialog, row "+" button, focus-select directive
+    ui/                      # Themed toggle, segmented choice, chip list, select, confirm dialog, row "+" button, focus-select directive
 ```
 
 ### Releases

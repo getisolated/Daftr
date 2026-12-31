@@ -134,14 +134,14 @@ const MAC_KEY_SYMBOLS: Record<string, string> = {
   Up: '↑', Down: '↓', Left: '←', Right: '→', PageUp: '⇞', PageDown: '⇟', Home: '↖', End: '↘',
 };
 
-/** One accelerator (no chord) in macOS notation: `CommandOrControl+Shift+F` → `⇧⌘F`. */
-function formatMacAccelerator(accelerator: string): string {
+/** Keys of one accelerator (no chord) in macOS notation: `CommandOrControl+Shift+F` → `⇧`, `⌘`, `F`. */
+function macKeyLabels(accelerator: string): string[] {
   const parts = accelerator.split('+');
   // `+` cannot be a key name (`=` is recorded instead), so the last part is always the key
   const key = parts.pop() ?? '';
   const symbols = MAC_MODIFIERS.filter(([, names]) => parts.some(part => names.includes(part))).map(([symbol]) => symbol);
   const keyLabel = MAC_KEY_SYMBOLS[key] ?? (key.length === 1 ? key.toUpperCase() : key);
-  return [...symbols, keyLabel].join('');
+  return [...symbols, keyLabel];
 }
 
 /**
@@ -150,13 +150,23 @@ function formatMacAccelerator(accelerator: string): string {
  */
 export function formatAccelerator(accelerator: string, platform: Platform = 'windows'): string {
   if (platform === 'mac') {
-    return accelerator ? accelerator.split(', ').map(formatMacAccelerator).join(' ') : '';
+    return accelerator ? accelerator.split(', ').map(part => macKeyLabels(part).join('')).join(' ') : '';
   }
   return accelerator
     .replace(/CommandOrControl/g, 'Ctrl')
     .replace(/\bControl\b/g, 'Ctrl')
     .replace(/Super/g, 'Win')
     .replace(/Return/g, 'Enter');
+}
+
+/** Labels of the keys of an accelerator, one list per step of a chord: `Ctrl+K, V` → `[['Ctrl', 'K'], ['V']]`. */
+export function acceleratorKeyLabels(accelerator: string, platform: Platform = 'windows'): string[][] {
+  if (!accelerator) {
+    return [];
+  }
+
+  const steps = accelerator.split(', ');
+  return steps.map(step => (platform === 'mac' ? macKeyLabels(step) : formatAccelerator(step, platform).split('+')));
 }
 
 /**

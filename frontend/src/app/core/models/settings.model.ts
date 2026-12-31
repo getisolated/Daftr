@@ -7,6 +7,9 @@ export type ShortcutMode = 'overlay' | 'app';
 /** How the preview reads the line breaks of the source: 'markdown' = blank line or two trailing spaces, 'text' = every line break. */
 export type LineBreaks = 'markdown' | 'text';
 
+/** Internet images the notes may load: every one, none, or those of `remoteImagesAllowed`. Local images always show. */
+export type RemoteImages = 'all' | 'none' | 'allowList';
+
 /** See preferredDarkTheme / preferredLightTheme for what 'system' resolves to. */
 export type ThemePreference = ThemeChoice;
 
@@ -60,10 +63,16 @@ export interface AppSettings {
   openInPreview: boolean;
   /** true: a note opened without being edited takes a temporary tab (in italics), replaced by the next note opened. */
   temporaryTabs: boolean;
+  /** true: the sidebar lists the tags of the notes. */
+  showTags: boolean;
   /** true: in zen mode the window stays above the other applications. */
   zenAlwaysOnTop: boolean;
   /** Folder names never listed in the collections (hidden folders are always skipped). */
   collectionsExclude: string[];
+  /** Written in the Content-Security-Policy of the page (see ImagePolicyService). */
+  remoteImages: RemoteImages;
+  /** Sites of the 'allowList' choice: `example.com`, `*.example.com`, `localhost:8080` (checked by the main process). */
+  remoteImagesAllowed: string[];
   /** true: the local MCP server lets AI assistants read and write the notes (see the Rust crate `adapter-mcp`). */
   mcpEnabled: boolean;
   /** Port of the MCP server, on 127.0.0.1 only (1024-65535). */
@@ -116,11 +125,14 @@ export const DEFAULT_SETTINGS: AppSettings = {
   hideScrollbar: false,
   openInPreview: false,
   temporaryTabs: true,
+  showTags: true,
   zenAlwaysOnTop: false,
   collectionsExclude: [
     'node_modules', 'bin', 'obj', 'build', 'dist', 'out', 'target', 'coverage', 'vendor',
     '__pycache__', 'venv', '.venv', '.git', '.angular', '.next', '.nuxt', '.vs', '.vscode', '.idea',
   ],
+  remoteImages: 'all',
+  remoteImagesAllowed: [],
   mcpEnabled: false,
   mcpPort: 38427,
   mcpToken: '',

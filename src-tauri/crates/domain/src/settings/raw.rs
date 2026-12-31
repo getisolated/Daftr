@@ -78,11 +78,17 @@ pub struct RawSettings {
     pub open_in_preview: Option<bool>,
     /// Voir [`AppSettings::temporary_tabs`].
     pub temporary_tabs: Option<bool>,
+    /// Voir [`AppSettings::show_tags`].
+    pub show_tags: Option<bool>,
     /// Voir [`AppSettings::zen_always_on_top`].
     pub zen_always_on_top: Option<bool>,
     /// Éléments d'un tableau JSON (`None` pour un élément non textuel) ; `None` si ce n'est
     /// pas un tableau.
     pub collections_exclude: Option<Vec<Option<String>>>,
+    /// Voir [`AppSettings::remote_images`].
+    pub remote_images: Option<String>,
+    /// Voir [`AppSettings::remote_images_allowed`] ; même forme que `collections_exclude`.
+    pub remote_images_allowed: Option<Vec<Option<String>>>,
     /// Voir [`AppSettings::overlay_position`].
     pub overlay_position: RawPosition,
     /// Voir [`AppSettings::mcp_enabled`].
@@ -132,15 +138,11 @@ impl RawSettings {
             hide_scrollbar: Some(settings.hide_scrollbar),
             open_in_preview: Some(settings.open_in_preview),
             temporary_tabs: Some(settings.temporary_tabs),
+            show_tags: Some(settings.show_tags),
             zen_always_on_top: Some(settings.zen_always_on_top),
-            collections_exclude: Some(
-                settings
-                    .collections_exclude
-                    .iter()
-                    .cloned()
-                    .map(Some)
-                    .collect(),
-            ),
+            collections_exclude: Some(raw_list(&settings.collections_exclude)),
+            remote_images: Some(settings.remote_images.as_str().to_owned()),
+            remote_images_allowed: Some(raw_list(&settings.remote_images_allowed)),
             overlay_position: raw_position(settings),
             mcp_enabled: Some(settings.mcp_enabled),
             mcp_port: Some(f64::from(settings.mcp_port)),
@@ -194,8 +196,11 @@ impl RawSettings {
             hide_scrollbar: patch.hide_scrollbar.or(self.hide_scrollbar),
             open_in_preview: patch.open_in_preview.or(self.open_in_preview),
             temporary_tabs: patch.temporary_tabs.or(self.temporary_tabs),
+            show_tags: patch.show_tags.or(self.show_tags),
             zen_always_on_top: patch.zen_always_on_top.or(self.zen_always_on_top),
             collections_exclude: patch.collections_exclude.or(self.collections_exclude),
+            remote_images: patch.remote_images.or(self.remote_images),
+            remote_images_allowed: patch.remote_images_allowed.or(self.remote_images_allowed),
             overlay_position: merge_position(self.overlay_position, patch.overlay_position),
             mcp_enabled: patch.mcp_enabled.or(self.mcp_enabled),
             mcp_port: patch.mcp_port.or(self.mcp_port),
@@ -208,6 +213,10 @@ impl RawSettings {
                 .or(self.received_collections_folder),
         }
     }
+}
+
+fn raw_list(items: &[String]) -> Vec<Option<String>> {
+    items.iter().cloned().map(Some).collect()
 }
 
 fn raw_shortcuts(shortcuts: &[(String, String)]) -> Vec<(String, Option<String>)> {

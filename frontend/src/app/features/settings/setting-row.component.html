@@ -1,0 +1,134 @@
+<div class="label">
+  <div class="title">
+    <span>{{ title() }}</span>
+    @if (modified()) {
+      <button type="button" class="reset" [title]="i18n.t('settings.modal.reset')" [attr.aria-label]="i18n.t('settings.modal.reset')" (click)="reset()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" />
+        </svg>
+      </button>
+    }
+  </div>
+  @if (description(); as text) {
+    <button
+      type="button"
+      class="description"
+      [class.expanded]="expanded()"
+      [attr.aria-expanded]="expanded()"
+      [title]="expanded() ? '' : i18n.t('settings.modal.more')"
+      (click)="expanded.set(!expanded())"
+    >{{ text }}</button>
+  }
+</div>
+
+<div class="control">
+  @switch (def().control) {
+    @case ('checkbox') {
+      <app-toggle [attr.aria-label]="title()" [checked]="value() === true" (checkedChange)="save($event)" />
+    }
+    @case ('segmented') {
+      <app-segmented [label]="title()" [value]="text()" [options]="options()" (valueChange)="save($event)" />
+    }
+    @case ('theme') {
+      <app-theme-picker [label]="title()" [value]="text()" [options]="options()" [systemThemes]="systemThemes()" (valueChange)="save($event)" />
+    }
+    @case ('number') {
+      <input
+        class="field number"
+        type="number"
+        [attr.aria-label]="title()"
+        [min]="def().min ?? null"
+        [max]="def().max ?? null"
+        [step]="def().step ?? 1"
+        [value]="value()"
+        (change)="onNumberChange($event)"
+      />
+    }
+    @case ('slider') {
+      <div class="slider">
+        <input
+          class="range"
+          type="range"
+          [attr.aria-label]="title()"
+          [min]="def().min ?? null"
+          [max]="def().max ?? null"
+          [step]="def().step ?? 1"
+          [value]="value()"
+          (input)="amount.value = range.value"
+          (change)="onNumberChange($event)"
+          #range
+        />
+        <input
+          class="field number"
+          type="number"
+          [attr.aria-label]="title()"
+          [min]="def().min ?? null"
+          [max]="def().max ?? null"
+          [step]="def().step ?? 1"
+          [value]="value()"
+          (change)="onNumberChange($event)"
+          #amount
+        />
+        <span class="unit">px</span>
+      </div>
+    }
+    @case ('list') {
+      <app-chip-list [items]="list()" [addLabel]="i18n.t('settings.modal.addItem')" [removeLabel]="removeLabel" (itemsChange)="save($event)" />
+    }
+    @case ('shortcut') {
+      <button
+        type="button"
+        class="shortcut"
+        data-shortcut-recorder
+        [class.recording]="recording()"
+        [title]="i18n.t('settings.shortcut.description')"
+        (click)="startRecording($event)"
+        (keydown)="onShortcutKeydown($event)"
+        (blur)="recording.set(false)"
+      >
+        @if (recording()) {
+          {{ i18n.t('settings.modal.recording') }}
+        } @else {
+          @for (step of keys(); track $index) {
+            <span class="step">
+              @for (key of step; track $index) {
+                <kbd>{{ key }}</kbd>
+              }
+            </span>
+          }
+        }
+      </button>
+    }
+    @case ('updateCheck') {
+      <app-update-check />
+    }
+    @case ('imagePolicy') {
+      <app-image-policy-setting part="choice" />
+    }
+    @case ('imageSites') {
+      <app-image-policy-setting part="sites" />
+    }
+    @case ('mcpToken') {
+      <app-mcp-settings part="token" />
+    }
+    @case ('mcpConnection') {
+      <app-mcp-settings part="connection" />
+    }
+    @case ('syncStatus') {
+      <app-sync-settings part="status" />
+    }
+    @case ('syncDeviceName') {
+      <app-sync-settings part="deviceName" />
+    }
+    @case ('syncScreen') {
+      <app-sync-settings part="screen" />
+    }
+    @case ('receivedFolder') {
+      <app-collection-folder-setting />
+    }
+  }
+</div>
+
+@if (shortcutError(); as message) {
+  <div class="error" role="alert">{{ message }}</div>
+}
