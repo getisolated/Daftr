@@ -80,6 +80,16 @@ export const EN_SYNC = {
   'sync.device.phone': 'Phone',
   'sync.device.unknown': 'Device',
 
+  // Profile offered by another device
+  'sync.offer.title': 'Receive the profile “{name}”',
+  'sync.offer.message': '{device} shares this profile with this device. Where do you want to receive it?',
+  'sync.offer.new': 'Create a new profile “{name}”',
+  'sync.offer.newHint': 'Your existing profiles do not change.',
+  'sync.offer.current': 'Use the current profile “{name}”',
+  'sync.offer.currentHint': 'The notes of both profiles are brought together, on both devices.',
+  'sync.offer.confirm': 'Receive',
+  'sync.offer.later': 'Later',
+
   // Notifications
   'sync.toast.linked': '{name} is now linked to this device.',
   'sync.toast.initialDone': 'Initial sync of “{profile}” done.',

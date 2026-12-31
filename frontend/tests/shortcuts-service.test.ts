@@ -75,6 +75,37 @@ describe('ShortcutsService', () => {
       expect(calls).toEqual(['note.new', 'tab.next', 'tab.prev', 'editor.replace']);
     });
 
+    it('zooms with Ctrl and the + or - key, on any layout and on the numeric keypad', () => {
+      bindAll(['layout.zoomIn', 'layout.zoomOut']);
+      for (const shift of [false, true]) {
+        service.register({ key: '+', ctrl: true, shift, handler: () => calls.push('layout.zoomIn') });
+      }
+      press('Equal', '=', { ctrlKey: true });
+      press('Equal', '+', { ctrlKey: true, shiftKey: true });
+      press('BracketRight', '+', { ctrlKey: true });
+      press('NumpadAdd', '+', { ctrlKey: true });
+      expect(calls).toEqual(Array(4).fill('layout.zoomIn'));
+
+      calls = [];
+      press('Minus', '-', { ctrlKey: true });
+      press('Digit6', '-', { ctrlKey: true });
+      press('NumpadSubtract', '-', { ctrlKey: true });
+      expect(calls).toEqual(Array(3).fill('layout.zoomOut'));
+
+      calls = [];
+      press('Equal', '+', { shiftKey: true });
+      expect(calls).toEqual([]);
+    });
+
+    it('resets the zoom with Ctrl+0, on QWERTY, AZERTY (à) and the numeric keypad', () => {
+      bindAll(['layout.zoomReset']);
+      service.register({ key: '0', ctrl: true, handler: () => calls.push('layout.zoomReset') });
+      press('Digit0', '0', { ctrlKey: true });
+      press('Digit0', 'à', { ctrlKey: true });
+      press('Numpad0', '0', { ctrlKey: true });
+      expect(calls).toEqual(Array(3).fill('layout.zoomReset'));
+    });
+
     it('runs chords with Ctrl', () => {
       press('KeyK', 'k', { ctrlKey: true });
       press('KeyT', 't', { ctrlKey: true });

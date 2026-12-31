@@ -36,6 +36,7 @@ import { ThemeService } from './core/services/theme.service';
 import { ProfilesService } from './core/services/profiles.service';
 import { ConfirmDialogAction, ConfirmDialogComponent } from './shared/ui/confirm-dialog.component';
 import { ToastStackComponent } from './shared/ui/toast-stack.component';
+import { ProfileOfferDialogComponent } from './features/sync/profile-offer-dialog.component';
 import { SyncScreenComponent } from './features/sync/sync-screen.component';
 import { CollectionSyncService } from './core/services/collection-sync.service';
 import { SyncService } from './core/services/sync.service';
@@ -44,6 +45,8 @@ import { QUICK_NOTES_TAB_ID } from './core/models/note.model';
 import { I18nService } from './core/i18n/i18n.service';
 import { SAMPLE_NOTES, SAMPLE_NOTES_FR, getSampleNotes } from './core/data/sample-notes';
 import { findSampleNotesToGather } from './core/utils/sample-notes.util';
+import { DEFAULT_SETTINGS } from './core/models/settings.model';
+import { nextZoomPercent } from './core/utils/zoom.util';
 
 @Component({
   selector: 'app-root',
@@ -51,6 +54,7 @@ import { findSampleNotesToGather } from './core/utils/sample-notes.util';
   imports: [
     TabsBarComponent, EditorComponent, PaletteComponent, HomeComponent, SettingsComponent, SidebarComponent, ZenSidebarComponent, FormattingBarComponent,
     BacklinksPanelComponent, ConfirmDialogComponent, ToastStackComponent, SyncScreenComponent, MobileTopBarComponent, MobileTabsComponent, DrawerSwipeDirective,
+    ProfileOfferDialogComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -121,6 +125,9 @@ import { findSampleNotesToGather } from './core/utils/sample-notes.util';
       }
       @if (syncScreenOpen()) {
         <app-sync-screen animate.leave="page-leave" />
+      }
+      @if (profileOffer(); as offer) {
+        <app-profile-offer-dialog [offer]="offer" [currentProfileId]="offerCurrentProfileId()" />
       }
       <app-toast-stack
         [toasts]="toasts.toasts()"
@@ -230,6 +237,8 @@ export class AppComponent implements OnInit, OnDestroy {
     this.formattingBar.visible() && this.activeNoteId() !== null && !this.formattingBar.previewOnly());
   readonly formattingBarPosition = this.formattingBar.position;
   readonly syncScreenOpen = this.sync.screenOpen;
+  readonly profileOffer = this.sync.profileOffer;
+  readonly offerCurrentProfileId = this.sync.offerCurrentProfileId;
 
   /** The read-only quick notes document has no identity of its own to be linked to. */
   readonly backlinksShown = computed(() => {
@@ -276,6 +285,11 @@ export class AppComponent implements OnInit, OnDestroy {
       }
     });
     this.backButton.start();
+
+    // The main process zooms the web view; the style sheets need the factor for what is not zoomed (macOS traffic lights)
+    effect(() => {
+      document.documentElement.style.setProperty('--daftr-zoom', String(this.settingsService.settings().zoomPercent / 100));
+    });
   }
 
   async ngOnInit(): Promise<void> {
@@ -387,6 +401,14 @@ export class AppComponent implements OnInit, OnDestroy {
     bind('settings.open', () => this.settingsService.open());
     bind('layout.toggle', () => this.layoutService.toggle());
     bind('layout.zen', () => this.layoutService.toggleZenMode());
+    bind('layout.zoomIn', () => this.zoom('in'));
+    bind('layout.zoomOut', () => this.zoom('out'));
+    bind('layout.zoomReset', () => this.setZoom(DEFAULT_SETTINGS.zoomPercent));
+    // Ctrl and the + character, wherever it is: with Shift (AZERTY, QWERTY), alone (QWERTZ) or on the numeric keypad
+    reg({ key: '+', ctrl: true, handler: () => this.zoom('in') });
+    reg({ key: '+', ctrl: true, shift: true, handler: () => this.zoom('in') });
+    // The 0 of the numeric keypad
+    reg({ key: '0', ctrl: true, handler: () => this.setZoom(DEFAULT_SETTINGS.zoomPercent) });
     bind('editor.wordWrap', () => {
       void this.settingsService.update({ wordWrap: !this.settingsService.settings().wordWrap });
     });
@@ -412,6 +434,16 @@ export class AppComponent implements OnInit, OnDestroy {
       }
     });
 
+  }
+
+  private zoom(direction: 'in' | 'out'): void {
+    this.setZoom(nextZoomPercent(this.settingsService.settings().zoomPercent, direction));
+  }
+
+  private setZoom(zoomPercent: number): void {
+    if (this.can.windowControls && zoomPercent !== this.settingsService.settings().zoomPercent) {
+      void this.settingsService.update({ zoomPercent });
+    }
   }
 
   protected async createNote(): Promise<void> {

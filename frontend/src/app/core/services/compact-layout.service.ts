@@ -5,7 +5,7 @@ import { SettingsService } from './settings.service';
 import { SyncService } from './sync.service';
 import { ViewportService } from './viewport.service';
 
-const DIALOGS = 'app-context-menu, app-confirm-dialog, app-move-to-dialog, app-color-picker, app-profile-menu, app-profile-settings-dialog, app-password-prompt';
+const DIALOGS = 'app-context-menu, app-confirm-dialog, app-move-to-dialog, app-color-picker, app-profile-menu, app-profile-settings-dialog, app-password-prompt, app-profile-offer-dialog';
 
 /** Pages of "Link a device": the code of this device, the camera, the entry of a code. */
 export type PairingPage = 'link' | 'scan' | 'join';

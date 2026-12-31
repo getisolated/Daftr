@@ -33,6 +33,7 @@ pub struct MemoryProfiles {
     profiles: Mutex<BTreeMap<String, Arc<MemorySyncStore>>>,
     names: Mutex<BTreeMap<String, String>>,
     icons: Mutex<BTreeMap<String, ProfileIcon>>,
+    current: Mutex<Option<String>>,
 }
 
 impl MemoryProfiles {
@@ -43,6 +44,7 @@ impl MemoryProfiles {
             profiles: Mutex::default(),
             names: Mutex::default(),
             icons: Mutex::default(),
+            current: Mutex::default(),
         }
     }
 
@@ -56,6 +58,11 @@ impl MemoryProfiles {
         let store = Arc::new(MemorySyncStore::new(self.device));
         lock(&self.profiles).insert(profile.to_owned(), Arc::clone(&store));
         store
+    }
+
+    /// Fait du profil le profil courant (aucun au départ).
+    pub fn set_current(&self, profile: &str) {
+        *lock(&self.current) = Some(profile.to_owned());
     }
 
     /// Donne un nom au profil.
@@ -116,11 +123,12 @@ impl SyncProfiles for MemoryProfiles {
         Ok(profile)
     }
 
-    fn default_profile_to_merge(&self) -> AppResult<Option<String>> {
-        Ok(self
-            .store(DEFAULT_PROFILE)
-            .filter(|store| Self::space_of(store).is_none())
-            .map(|_| DEFAULT_PROFILE.to_owned()))
+    fn current_profile_to_merge(&self) -> AppResult<Option<String>> {
+        let current = lock(&self.current).clone();
+        Ok(current.filter(|profile| {
+            self.store(profile)
+                .is_some_and(|store| Self::space_of(&store).is_none())
+        }))
     }
 
     fn profiles(&self) -> AppResult<Vec<String>> {

@@ -215,9 +215,8 @@ La version mobile est dans `src-tauri/crates/desktop/tauri.android.conf.json`, �
 
 ### Taille du texte
 
-La [PR #105](https://github.com/getisolated/Daftr/pull/105) ajoute un zoom sur PC (`zoomPercent`). Sur mobile, le réglage doit changer la taille de la police, pas le zoom, et `set_zoom` est sans effet sous Android. À faire une fois la PR fusionnée :
+La [PR #105](https://github.com/getisolated/Daftr/pull/105) ajoute un zoom sur PC (`zoomPercent`). Sur mobile, le réglage doit changer la taille de la police, pas le zoom, et `set_zoom` est sans effet sous Android. Fusionnée le 2026-12-31 : sur mobile, le zoom n'est ni appliqué ni proposé dans les réglages. Reste à faire :
 
-- `apply_zoom` et ses appels en `cfg(desktop)` ;
 - libellé et description propres au mobile ;
 - piste à vérifier sur le téléphone : `text-size-adjust` en CSS ou `WebSettings.textZoom`, qui agrandissent le texte sans convertir toutes les tailles en `px`.
 
@@ -225,10 +224,9 @@ La [PR #105](https://github.com/getisolated/Daftr/pull/105) ajoute un zoom sur P
 
 ### Tableaux
 
-Sur mobile, l'appui long sur une cellule d'un tableau affiché ouvre le menu du clic droit sur PC. La [PR #106](https://github.com/getisolated/Daftr/pull/106) complète ce menu (déplacer une ligne ou une colonne) et ajoute des boutons « + » au survol de la souris. À faire une fois la PR fusionnée :
+Sur mobile, l'appui long sur une cellule d'un tableau affiché ouvre le menu du clic droit sur PC. La [PR #106](https://github.com/getisolated/Daftr/pull/106) complète ce menu (déplacer une ligne ou une colonne) et ajoute des boutons « + » au survol de la souris. Fusionnée le 2026-12-31, avec `tableMenu()` dans le menu d'appui long et l'appui long natif gardé dans le texte :
 
-- reprendre `tableMenu()` dans `contextMenuHandler` en gardant l'appui long natif dans le texte ;
-- sous-menus de `tableMenu()` (Insérer, Supprimer, Déplacer, Aligner) : sous 720 px, la feuille basse les affiche déjà à plat, chaque groupe sous son titre. À essayer au doigt après la fusion, y compris en paysage, où le menu du PC s'ouvre au survol ;
+- sous-menus de `tableMenu()` (Insérer, Supprimer, Déplacer, Aligner) : sous 720 px, la feuille basse les affiche déjà à plat, chaque groupe sous son titre. À essayer au doigt, y compris en paysage, où le menu du PC s'ouvre au survol ;
 - tableau en Markdown (curseur dedans) : l'appui long y garde la sélection et le copier-coller d'Android, validé le 2026-12-30 ;
 - **décidé le 2026-12-30** : les actions de tableau de la barre de mise en forme restent, le menu d'appui long vient en plus ;
 - boutons « + » de la PR : rien à faire, ils n'apparaissent qu'au survol de la souris. Au doigt, les actions de la barre de mise en forme les remplacent.

@@ -34,6 +34,14 @@ root: string,
 /**
  * Chemins relatifs.
  */
+paths: Array<string>, } | { "type": "imagesChanged", 
+/**
+ * Collection.
+ */
+root: string, 
+/**
+ * Chemins relatifs d'images ou de dossiers ; vide pour toute la collection.
+ */
 paths: Array<string>, } | { "type": "searchResults", 
 /**
  * Recherche.

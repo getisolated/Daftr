@@ -2,15 +2,15 @@ import { EditorState, Range, StateField } from '@codemirror/state';
 import { Decoration, DecorationSet, EditorView, WidgetType, keymap } from '@codemirror/view';
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import {
-  ParsedTable, TableAlign, TableModel, alignColumn, cellAt, insertColumn, insertRow, parseTable, removeColumn,
-  removeRow, serializeTable, tsvToMarkdownTable,
+  ParsedTable, TableAlign, TableModel, alignColumn, cellAt, insertColumn, insertRow, moveColumn, moveRow,
+  parseTable, removeColumn, removeRow, serializeTable, tsvToMarkdownTable,
 } from './markdown-table';
 import { isInCodeBlock } from './slash-commands';
 import { EXTERNAL_URL, ExternalLinkWidget } from './markdown-widgets';
 
 // ─── Table detection ─────────────────────────────────────────────────────────
 
-interface TableRange {
+export interface TableRange {
   from: number;
   to: number;
   text: string;
@@ -18,7 +18,11 @@ interface TableRange {
 
 export type TableAction =
   | 'addRow' | 'deleteRow' | 'addColumn' | 'deleteColumn'
+  | 'moveRowUp' | 'moveRowDown' | 'moveColumnLeft' | 'moveColumnRight'
   | 'alignLeft' | 'alignCenter' | 'alignRight';
+
+/** What a "+" button inserts. */
+export type TableAxis = 'row' | 'column';
 
 export interface TableCursorInfo {
   /** 0 = header. */
@@ -33,6 +37,15 @@ const ACTION_ALIGN: Partial<Record<TableAction, TableAlign>> = {
   alignCenter: 'center',
   alignRight: 'right',
 };
+
+type MoveAction = Extract<TableAction, `move${string}`>;
+
+const ACTION_MOVE: Partial<Record<TableAction, { row: number; col: number }>> = {
+  moveRowUp: { row: -1, col: 0 },
+  moveRowDown: { row: 1, col: 0 },
+  moveColumnLeft: { row: 0, col: -1 },
+  moveColumnRight: { row: 0, col: 1 },
+} satisfies Record<MoveAction, { row: number; col: number }>;
 
 /** Top-level GFM tables only: tables nested in lists or quotes keep their raw markdown. */
 function findTables(state: EditorState): TableRange[] {
@@ -62,7 +75,7 @@ function findTables(state: EditorState): TableRange[] {
   return tables;
 }
 
-function tableAtPos(state: EditorState, pos: number): TableRange | null {
+export function tableAtPos(state: EditorState, pos: number): TableRange | null {
   return findTables(state).find(table => pos >= table.from && pos <= table.to) ?? null;
 }
 
@@ -82,7 +95,7 @@ export function describeTableAtCursor(state: EditorState): TableCursorInfo | nul
 // ─── Editing ─────────────────────────────────────────────────────────────────
 
 /** Rewrites the table with aligned pipes and selects the content of cell (`row`, `col`). */
-function commitTable(view: EditorView, table: TableRange, model: TableModel, row: number, col: number, caretInCell?: number): void {
+function commitTable(view: EditorView, table: TableRange, model: TableModel, row: number, col: number, caretInCell?: number, scrollIntoView = true): void {
   const { text, cells } = serializeTable(model);
   const span = cells[row]![col]!;
   const anchor = table.from + (caretInCell === undefined ? span.from : span.from + Math.min(caretInCell, span.to - span.from));
@@ -91,12 +104,12 @@ function commitTable(view: EditorView, table: TableRange, model: TableModel, row
   view.dispatch({
     changes: text === table.text ? undefined : { from: table.from, to: table.to, insert: text },
     selection: { anchor, head },
-    scrollIntoView: true,
+    scrollIntoView,
   });
 }
 
 /** Aligns the pipes of the table holding the cursor, keeping the caret at the same place in its cell. */
-export function formatTableAtCursor(view: EditorView): boolean {
+export function formatTableAtCursor(view: EditorView, scrollIntoView = true): boolean {
   const head = view.state.selection.main.head;
   const table = tableAtPos(view.state, head);
   const parsed = table ? parseTable(table.text) : null;
@@ -112,7 +125,7 @@ export function formatTableAtCursor(view: EditorView): boolean {
   const onDelimiter = lineIndex === 1;
   const caretInCell = !span || onDelimiter ? 0 : Math.max(0, offset - parsed.lineStarts[lineIndex]! - span.from);
 
-  commitTable(view, table, parsed.model, row, col, caretInCell);
+  commitTable(view, table, parsed.model, row, col, caretInCell, scrollIntoView);
 
   return true;
 }
@@ -141,6 +154,44 @@ export function moveToCell(view: EditorView, delta: 1 | -1): boolean {
   return true;
 }
 
+/** Whether the row (column) of the cell can move that way: the header is not a row to move, nor a place to move one to. */
+export function canMoveInTable({ row, col, rowCount, columnCount }: TableCursorInfo, action: MoveAction): boolean {
+  switch (action) {
+    case 'moveRowUp':
+      return row > 1;
+    case 'moveRowDown':
+      return row > 0 && row < rowCount - 1;
+    case 'moveColumnLeft':
+      return col > 0;
+    case 'moveColumnRight':
+      return col < columnCount - 1;
+  }
+}
+
+/**
+ * Inserts an empty row (column) in the table at `pos`, before the body row (column) `index`; their count appends. A table
+ * shown as markdown gets the caret in the new cell; a rendered one stays rendered, so that several can be added in a row.
+ */
+export function insertInTable(view: EditorView, pos: number, axis: TableAxis, index: number): boolean {
+  const { state } = view;
+  const table = tableAtPos(state, pos);
+  const model = table ? parseTable(table.text)?.model : null;
+
+  if (!table || !model || !canInsertInTables(state)) {
+    return false;
+  }
+
+  const grown = axis === 'row' ? insertRow(model, index) : insertColumn(model, index);
+
+  if (selectionTouches(state, table)) {
+    commitTable(view, table, grown, axis === 'row' ? index + 1 : 0, axis === 'row' ? 0 : index);
+  } else {
+    view.dispatch({ changes: { from: table.from, to: table.to, insert: serializeTable(grown).text }, userEvent: 'input' });
+  }
+
+  return true;
+}
+
 export function applyTableAction(view: EditorView, action: TableAction): boolean {
   const head = view.state.selection.main.head;
   const table = tableAtPos(view.state, head);
@@ -153,9 +204,20 @@ export function applyTableAction(view: EditorView, action: TableAction): boolean
   let model = parsed.model;
   let { row, col } = cellAt(parsed, head - table.from);
   const align = ACTION_ALIGN[action];
+  const move = ACTION_MOVE[action];
 
   if (align) {
     model = alignColumn(model, col, align);
+  } else if (move) {
+    const info = { row, col, rowCount: model.rows.length + 1, columnCount: model.header.length };
+
+    if (!canMoveInTable(info, action as MoveAction)) {
+      return false;
+    }
+
+    model = move.row !== 0 ? moveRow(model, row - 1, row - 1 + move.row) : moveColumn(model, col, col + move.col);
+    row += move.row;
+    col += move.col;
   } else if (action === 'addRow') {
     model = insertRow(model, row);
     row++;
@@ -279,7 +341,7 @@ function renderInline(parent: Node, text: string): void {
   flush();
 }
 
-// ─── Widget ──────────────────────────────────────────────────────────────────
+// ─── Widgets ─────────────────────────────────────────────────────────────────
 
 class TableWidget extends WidgetType {
   constructor(private readonly text: string) {
@@ -316,6 +378,7 @@ class TableWidget extends WidgetType {
 
       row.forEach((cell, col) => tr.appendChild(this.buildCell('td', cell, index + 1, col, parsed.model.align[col]!)));
     });
+
     wrap.appendChild(table);
 
     // Clicking a cell reveals the raw markdown with the caret in that cell
@@ -376,6 +439,11 @@ class TableWidget extends WidgetType {
 
 function selectionTouches(state: EditorState, table: TableRange): boolean {
   return state.selection.ranges.some(range => range.from <= table.to && range.to >= table.from);
+}
+
+/** No "+" buttons on a read-only document, nor on the quick notes while none is edited (`editable` is then off). */
+export function canInsertInTables(state: EditorState): boolean {
+  return !state.readOnly && state.facet(EditorView.editable);
 }
 
 function buildTableDecorations(state: EditorState): DecorationSet {
@@ -451,7 +519,24 @@ const tableKeymap = keymap.of([
 
 const tableDomHandlers = EditorView.domEventHandlers({
   blur(_event, view) {
-    formatTableAtCursor(view);
+    // Leaving the editor must not bring a view scrolled elsewhere back to the table
+    formatTableAtCursor(view, false);
+
+    return false;
+  },
+  contextmenu(event, view) {
+    // The menu acts on the cell of the caret: a right click in the markdown brings it to the cell clicked. Not for the
+    // event replayed by a rendered table (the caret is already placed), nor for a long press (it selects text).
+    if (!event.isTrusted || (event as PointerEvent).pointerType === 'touch') {
+      return false;
+    }
+
+    const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
+    const { from, to } = view.state.selection.main;
+
+    if (pos !== null && (pos < from || pos > to) && tableAtPos(view.state, pos)) {
+      view.dispatch({ selection: { anchor: pos } });
+    }
 
     return false;
   },
@@ -504,6 +589,9 @@ const tableTheme = EditorView.baseTheme({
     verticalAlign: 'top',
     minWidth: '3ch',
     height: '1.4em',
+    // The editor lets text break anywhere, which shrinks a column below its longest word: the table scrolls instead
+    overflowWrap: 'break-word',
+    wordBreak: 'normal',
   },
   '.cm-md-table th': {
     background: 'var(--daftr-bg-chip)',

@@ -5,8 +5,8 @@ import {
   ConflictKeep, FolderSummary,
 } from '../models/collection-sync.model';
 import {
-  DeviceRemoved, InitialSyncDone, LinkedDevice, NotesSynced, PairingState, PairingTicket, ProfileReceived, ProfileShares, SyncOverview, SyncStatus,
-  TrustedDevice,
+  DeviceRemoved, InitialSyncDone, LinkedDevice, NotesSynced, PairingState, PairingTicket, ProfileOffers, ProfileReceived, ProfileShares, SyncOverview,
+  SyncStatus, TrustedDevice,
 } from '../models/sync.model';
 import { call, inDesktop, subscribe } from './desktop-api';
 
@@ -38,9 +38,19 @@ export class SyncBridgeService {
     return this.available ? call<ProfileShares>('sync_profile_shares') : null;
   }
 
-  /** Shares a profile with a device (or stops): the device gets a clone of it, with no confirmation. */
+  /** Shares a profile with a device (or stops): its user chooses where the profile goes. */
   setProfileShared(profileId: string, deviceKey: string, shared: boolean): Promise<ProfileShares> {
     return this.required(() => call('sync_set_profile_shared', { profileId, deviceKey, shared }));
+  }
+
+  /** The profiles shared by other devices that wait for a choice. */
+  async profileOffers(): Promise<ProfileOffers | null> {
+    return this.available ? call<ProfileOffers>('sync_profile_offers') : null;
+  }
+
+  /** Receives a proposed profile into `profileId`, or into a new profile of the same name when `null`. */
+  answerProfileOffer(deviceKey: string, spaceId: string, profileId: string | null): Promise<void> {
+    return this.required(() => call('sync_answer_profile_offer', { deviceKey, spaceId, profileId }));
   }
 
   /** Opens the pairing mode: it only links two devices, whatever the profiles. */
@@ -159,6 +169,10 @@ export class SyncBridgeService {
 
   onDeviceRemoved(callback: (event: DeviceRemoved) => void): () => void {
     return subscribe('sync:device-removed', callback);
+  }
+
+  onProfileOffers(callback: (offers: ProfileOffers) => void): () => void {
+    return subscribe('sync:profile-offers', callback);
   }
 
   onProfileReceived(callback: (event: ProfileReceived) => void): () => void {

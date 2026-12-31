@@ -1,8 +1,7 @@
 //! Partage d'un profil avec un appareil et retraits : « Synchroniser avec… », « Arrêter de
 //! synchroniser ce profil avec… », « Retirer l'appareil ».
 //!
-//! Le profil proposé est accepté d'office par l'appareil qui le reçoit (voir
-//! `session::offers`) : il n'y a pas de réponse de l'utilisateur à donner.
+//! Où le profil arrive est choisi sur l'appareil qui le reçoit (voir `incoming`).
 
 use std::sync::Arc;
 
@@ -157,6 +156,7 @@ async fn unlink<P: ProfileKey>(shared: &Arc<Shared<P>>, device: DeviceKey) -> Re
     {
         let mut state = shared.state();
         state.outgoing_offers.remove(&device);
+        state.offer_targets.retain(|(from, _), _| *from != device);
         if let Some(retry) = state.retries.remove(&device).and_then(|retry| retry.task) {
             retry.abort();
         }

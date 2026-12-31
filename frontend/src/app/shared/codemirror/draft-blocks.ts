@@ -164,9 +164,14 @@ export const draftBlocksTheme = EditorView.theme({
     background: 'rgba(46, 160, 67, 0.04)',
     filter: 'brightness(95%)',
   },
+  // The content is as wide as its longest line: sticky keeps the buttons within the visible part of the editor
   '.cm-draft-actions': {
     display: 'flex',
-    justifyContent: 'flex-end',
+    position: 'sticky',
+    // Same inset as the right padding of the content: no shift once scrolled to the end
+    right: '48px',
+    width: 'fit-content',
+    marginLeft: 'auto',
     gap: '6px',
     // Padding, not margin: CodeMirror measures block widgets without their margins (see the tables)
     padding: '4px 0 6px',
