@@ -185,7 +185,7 @@ Xiaomi M2101K9G, Android 12, WebView 159, version de débogage.
 | Démarrage à froid < 2 s | ✅ environ 1,5 s (3 essais) |
 | Zones système | ✅ Marges posées par l'activité Android (barres, encoche, clavier) : sans elles, la barre du haut est inatteignable |
 | Saisie dans CodeMirror | ✅ Utilisable. Correction coupée par défaut par CodeMirror : réactivée sur écran tactile, vérifiée avec Gboard |
-| Découverte mDNS, appairage, reprise après veille | ⚠️ **Non testés**, par choix : le Wi-Fi utilisé isole les appareils. Appairage vérifié depuis au lot 6, sur émulateur |
+| Découverte mDNS, appairage, reprise après veille | ⚠️ **Non testés**, par choix : le Wi-Fi utilisé isole les appareils. Tout a été vérifié depuis au lot 6, sur le téléphone |
 
 ### Synchronisation LAN (lot 6)
 
@@ -199,7 +199,7 @@ Xiaomi M2101K9G, Android 12, WebView 159, version de débogage.
 | Affichage de la caméra, autorisation accordée, retour | ✅ Émulateur |
 | Autorisation refusée, QR code étranger, appareil injoignable | ✅ Interface seulement, dans un navigateur avec une caméra simulée |
 | Lecture du QR code par la caméra, liaison, réception d'un profil, synchronisation des notes | ✅ Xiaomi M2101K9G et PC Windows, par le point d'accès du PC (2026-12-31) |
-| Découverte mDNS (reconnexion sans nouveau scan), reprise après veille | ⚠️ À essayer sur le téléphone |
+| Découverte mDNS (reconnexion sans nouveau scan), reprise après veille | ✅ Même téléphone, même réseau (2026-12-31) |
 
 ### Publication : deux pipelines, deux versions
 
