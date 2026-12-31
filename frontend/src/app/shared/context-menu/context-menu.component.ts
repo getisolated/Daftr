@@ -125,11 +125,12 @@ export class ContextMenuComponent implements OnInit, OnDestroy {
     requestAnimationFrame(() => {
       const menu = this.el.nativeElement.querySelector('.ctx-menu') as HTMLElement;
       if (!menu) return;
-      const rect = menu.getBoundingClientRect();
+      // Not getBoundingClientRect: the opening animation scales the menu down
+      const { offsetWidth: width, offsetHeight: height } = menu;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      this.posX.set(this.x + rect.width > vw ? Math.max(0, vw - rect.width - 4) : this.x);
-      this.posY.set(this.y + rect.height > vh ? Math.max(0, vh - rect.height - 4) : this.y);
+      this.posX.set(this.x + width > vw ? Math.max(0, vw - width - 4) : this.x);
+      this.posY.set(this.y + height > vh ? Math.max(0, vh - height - 4) : this.y);
     });
     this.posX.set(this.x);
     this.posY.set(this.y);
