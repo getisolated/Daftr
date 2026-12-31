@@ -63,6 +63,7 @@ import { FileDocsService } from '../../core/services/file-docs.service';
 import {
   CollectionIndex, CollectionTarget, baseName, collectionLinkStatus, folderPage, indexCollection, resolveRelativeLink, resolveRelativePath,
 } from '../../core/utils/collection.util';
+import { ImageRevisions, imageRevision as imageRevisionOf, versionedImageUrl } from '../../core/utils/collection-images.util';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { inDesktop } from '../../core/services/desktop-api';
 import { ImageResolver } from '../../shared/markdown/markdown-renderer';
@@ -176,6 +177,7 @@ const REMOTE_CHANGE_BADGE_MS = 8000;
               [content]="previewContent()"
               [linkStatus]="linkStatusOf()"
               [resolveImage]="imageResolver()"
+              [imageRevisions]="imageRevisions()"
               [scrollRequest]="previewScroll()"
               [find]="previewFind()"
               [headingLines]="previewHeadingLines()"
@@ -359,8 +361,20 @@ export class EditorComponent implements OnDestroy, OnChanges {
     }
     return src => {
       const path = resolveRelativePath(file.path, src);
-      return path ? convertFileSrc(`${file.root}\n${path}`, COLLECTION_FILE_SCHEME) : null;
+
+      if (!path) {
+        return null;
+      }
+      // Untracked: a changed image is patched in the preview (see `imageRevisions`), without rendering the page again
+      const revisions = untracked(() => this.collections.imageRevisions().get(file.root));
+      return versionedImageUrl(convertFileSrc(`${file.root}\n${path}`, COLLECTION_FILE_SCHEME), imageRevisionOf(revisions, path));
     };
+  });
+
+  /** Images of the collection of the open file changed on disk: the preview loads them again. */
+  protected readonly imageRevisions = computed<ImageRevisions | null>(() => {
+    const file = this.fileDocs.refFor(this.activeNote()?.id ?? null);
+    return (file && this.collections.imageRevisions().get(file.root)) || null;
   });
 
   /** Whether a link target exists, shared by the editor decorations and the preview. */

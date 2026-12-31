@@ -67,6 +67,7 @@ export type CollectionsEvent =
   | { type: 'tree'; root: string; tree: CollectionNode[]; truncated: boolean }
   | { type: 'error'; root: string; message: string }
   | { type: 'changed'; root: string; paths: string[] }
+  | { type: 'imagesChanged'; root: string; paths: string[] }
   | { type: 'searchResults'; requestId: number; root: string; path: string; matches: CollectionMatch[]; done: boolean }
   | { type: 'graph'; root: string; graph: CollectionGraph };
 
