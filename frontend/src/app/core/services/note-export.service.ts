@@ -11,6 +11,7 @@ import { DesktopBridgeService } from './desktop-bridge.service';
 import { FoldersService } from './folders.service';
 import { NotesService } from './notes.service';
 import { PlatformService } from './platform.service';
+import { ViewportService } from './viewport.service';
 import { isPdfExportAvailable } from '../utils/export-menu.util';
 
 /** Format of the files of an archive export. */
@@ -25,8 +26,8 @@ export class NoteExportService {
   private readonly i18n = inject(I18nService);
   private readonly settingsService = inject(SettingsService);
 
-  /** PDF entries are offered only where the system can print them (see `isPdfExportAvailable`). */
-  readonly pdfAvailable = isPdfExportAvailable(inject(PlatformService).platform);
+  /** PDF entries are offered only where the system can print them (see `isPdfExportAvailable`), never on a phone. */
+  readonly pdfAvailable = !inject(ViewportService).mobile && isPdfExportAvailable(inject(PlatformService).platform);
   /** Whether an export can be saved to a file; copying a note is always possible. */
   readonly filesAvailable = inject(CapabilitiesService).can.export;
 

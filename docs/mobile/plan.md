@@ -49,7 +49,7 @@ Consulter, écrire et synchroniser ses notes depuis un téléphone Android, avec
 | Fenêtres | `tray`, `menu`, `overlay`, `acrylic`, `shortcut`, `startup`, `updater`, `open_args` | `cfg(desktop)` ; `DesktopState` et `settings_effects` suivent ; fenêtre principale mobile sans décorations ni géométrie |
 | Cycle de vie | [lifecycle.rs](../../src-tauri/crates/desktop/src/lifecycle.rs) empêche la sortie sans tray | Sortie normale sur mobile ; au retour au premier plan : `network_changed` puis `sync_now` |
 | Corbeille | [disk.rs](../../src-tauri/crates/adapter-fs/src/disk.rs) appelle `trash::delete` : ne compile pas sur Android | Dépendance par cible ; suppression définitive sur mobile (sert aussi à supprimer un profil et les fichiers des collections cloud) |
-| Export | `into_path()` échoue sur une URI `content://` | Écriture par `tauri-plugin-fs` sur mobile ; PDF masqué |
+| Export | `into_path()` échoue sur une URI `content://` | **Fait.** Export écrit dans le cache, recopié par `tauri-plugin-fs` vers l'URI choisie, puis effacé du cache ; Markdown, HTML et ZIP ; PDF masqué |
 | Nom et type de l'appareil | `/etc/hostname` et batterie : inadaptés | Nom du modèle, `DeviceKind::Phone`. Une version antérieure lit un type inconnu comme `Unknown` : protocole inchangé |
 | Collections | Un PC pourrait proposer une collection au téléphone | Ne pas annoncer `FEATURE_COLLECTIONS` sur mobile ; vérifier que le PC désactive alors l'interrupteur |
 | Fonctions disponibles | Le front ne sait pas ce que la plateforme permet | Commande `app_capabilities` (DTO `ts-rs`) |
@@ -159,7 +159,7 @@ Une seule branche (`NF/feat/mobile-261230`) et une seule PR pour tout le mode mo
 | **4. Navigation mobile** | Coquille étroite, tiroir refermé à l'ouverture d'une note, liste des onglets, bouton retour, dialogues plein écran, sélection multiple | 3 | L |
 | **5. Éditeur mobile** | Barre au-dessus du clavier, liens, tableaux, aperçu, vidage des sauvegardes, graphe tactile | 4 | L |
 | **6. Synchronisation LAN** | Découverte, permissions, reprise au premier plan, scan du QR code, `DeviceKind::Phone` | 2, 4 | L |
-| **7. Bêta Android** | Export, clé de signature, `release-android.yml`, avis de nouvelle version avec lien vers la page, README | 5, 6 | M |
+| **7. Bêta Android** | Export (fait), clé de signature, `release-android.yml`, avis de nouvelle version avec lien vers la page, README | 5, 6 | M |
 | **8. Cloud sur mobile** | Configuration, Keystore, dossier Cloud, collections cloud du profil et leur stockage (§4), cycle de vie, première connexion | 7, dossier et collections Cloud livrés sur PC | L |
 | **9. Partage sur mobile** | Invitations par lien (notes et collections), entrée « Partages » de la barre latérale (« Par moi », « Avec moi »), présence, coédition | 8, partage livré sur PC | L |
 

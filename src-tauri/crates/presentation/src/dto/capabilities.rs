@@ -39,7 +39,7 @@ impl AppCapabilitiesDto {
     /// Android et iOS.
     pub const MOBILE: Self = Self {
         collections: false,
-        export: false,
+        export: true,
         updates: false,
         quick_note: false,
         launch_at_startup: false,
