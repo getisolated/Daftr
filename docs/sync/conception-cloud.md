@@ -1,6 +1,6 @@
 # Synchronisation cloud
 
-- **Statut** : Lots 1 et 2 implémentés, suite en attente d'accord
+- **Statut** : Lots 1 à 3 implémentés, suite en attente d'accord
 - **Date** : 2026-12-30
 - **Auteur** : Dorian Thivolle
 
@@ -48,6 +48,9 @@ Il y a un coffre par profil, un par collection cloud et un par note partagée. P
   - La note devient locale sur l'appareil qui l'a sortie, et sur ceux qui partagent le profil en LAN.
   - Elle disparaît des autres. Un appareil qui a des modifications non envoyées en garde une copie locale.
   - Tous ses liens sont révoqués.
+  - La même confirmation est demandée quel que soit le geste : menu, « Déplacer vers… », glisser-déposer, transfert vers un autre profil.
+- Supprimer un dossier cloud en gardant ses notes les laisse dans le dossier Cloud.
+- Le dossier Cloud ne peut être ni renommé, ni déplacé, ni supprimé.
 - Supprimer une note partagée révoque tous ses liens, avec confirmation.
 - Un lien `note://` vers une note que le lecteur n'a pas s'affiche « note non disponible ».
 
@@ -111,10 +114,10 @@ Entrée de la barre latérale, visible dès que le cloud est configuré ou qu'un
 
 ```
 cloud-protocol    : contrat — identifiants, messages, cadrage. Sans réseau ni chiffrement   (fait)
-adapter-cloud     : chiffrement et client HTTP (fait), moteur (lot 3). Aucune dépendance à Tauri
+adapter-cloud     : chiffrement, client HTTP, moteur. Aucune dépendance à Tauri             (fait)
 adapter-secrets   : impl SecretStore — coffre du système, repli sur fichier                 (fait)
-app::ports        : ports SecretStore (fait) et CloudStore
-adapter-sqlite    : impl CloudStore
+app::ports        : ports SecretStore, CloudStore, CloudGate (passage du LAN au cloud)     (fait)
+adapter-sqlite    : impl CloudStore                                                         (fait)
 desktop/mobile    : cycle de vie, commandes, événements
 frontend          : réglages, dossier Cloud, Partages, présence, coédition
 
@@ -130,7 +133,8 @@ cloud-conformance : suite de conformité, sur n'importe quel serveur            
 
 ### 4.1 Données locales ajoutées (base du profil)
 
-- `cloud_vaults` : identifiant, `epoch`, curseur de réception.
+- `cloud_vaults` : identifiant, adresse du serveur, `epoch`, curseur de réception.
+- `cloud_peers` : réponse déjà donnée à chaque appareil LAN (§8.4). Effacée quand le cloud est désactivé.
 - `cloud_objects` : objet, dernier `rev` et dernier compteur d'écritures connus (§6), dernier `seq` local envoyé, présent ou sorti du cloud. Le `seq` est suivi par objet : un objet refusé n'empêche pas les autres d'avancer.
 - `folders.cloud` : le dossier appartient à l'arborescence Cloud.
 - Document CRDT `cloud` : arborescence du dossier Cloud, au même format que `space`. Il en est distinct, pour ne pas envoyer les noms des dossiers locaux au serveur.
@@ -264,7 +268,7 @@ sequenceDiagram
     S->>T: configuration, puis effacement
 ```
 
-- « Lier un téléphone » demande le mot de passe maître si le profil en a un.
+- « Lier un appareil » demande le mot de passe maître si le profil en a un, comme l'affichage de la clé de récupération et l'accès donné à un appareil LAN (§8.4).
 - Le QR change toutes les 30 s, et reste accepté 30 s de plus. Il ne contient **ni jeton ni clé de récupération**.
 - **Code à comparer** : les deux écrans affichent les mêmes 6 chiffres, tirés de `k` et de la clé publique du téléphone. Un code différent, ou une demande alors que le téléphone n'affiche rien, veut dire qu'un autre appareil a scanné le QR code : il faut refuser.
 - L'utilisateur autorise ou refuse sur le PC. Le téléphone affiche « Confirmez sur votre PC », puis gère les cas refusé, expiré et hors ligne.
@@ -318,6 +322,8 @@ Une suppression de note est une information du CRDT. Un objet « supprimé » du
 | Téléphone, premier plan | idem | au retour, puis toutes les 30 s |
 | Téléphone, arrière-plan | immédiat au passage en arrière-plan | aucune |
 
+« Mettre en pause la synchronisation » arrête aussi le cloud.
+
 Android peut couper l'envoi au passage en arrière-plan : il reprend à la réouverture.
 
 ### 8.4 Passage du LAN au cloud
@@ -336,6 +342,15 @@ L'appareil qui passe un élément en cloud prévient les autres par la session L
 - Appareil sans accès au serveur, ou version trop ancienne : il continue en LAN.
 - Le LAN reste actif en parallèle.
 - Les nouveaux messages LAN sont ajoutés en fin d'énumération et annoncés par un bit de `features`.
+
+Pour les notes, l'échange se fait en trois messages :
+
+1. `CloudOffer` : l'hôte annonce que l'espace a un cloud.
+2. `CloudWanted` : l'appareil qui n'en a pas demande l'accès. L'hôte pose la question à l'utilisateur. « Plus tard » la laisse dans les réglages.
+3. `CloudAccess` : adresse, jeton propre à cet appareil et clé de récupération. Un accès qui n'a pas été demandé pendant la session est ignoré.
+
+- La réponse n'est retenue que si elle a pu parvenir à l'appareil. Sinon, le jeton créé est révoqué et la question revient à la connexion suivante.
+- L'appareil qui reçoit l'accès réessaie tant que le serveur est injoignable. Si Daftr est fermé avant, il reste la liaison par lien ou QR code (§7).
 
 ### 8.5 Téléphone
 
@@ -442,6 +457,7 @@ Une seule branche et une seule PR pour la fonctionnalité, avec des commits par 
 | 26 | Même code à 6 chiffres sur les deux écrans pendant une liaison | repérer un autre appareil qui a scanné le QR code en premier | nom de l'appareil seul | Retenue |
 | 27 | Le dossier d'une note dit si elle est cloud | une seule source de vérité, déjà fusionnée par le LAN | liste séparée des notes cloud | Retenue |
 | 28 | Un profil cloud n'a pas besoin d'un espace LAN | rejoindre un espace plus tard reste possible | créer un espace à l'activation du cloud | Retenue |
+| 29 | Passage du LAN au cloud : l'appareil demande, l'hôte confirme | ne donner l'accès qu'à un appareil qui sait s'en servir | envoi de l'accès dès l'annonce | Retenue |
 
 Les décisions 1 à 25 datent du 2026-12-30, les suivantes du 2026-12-31.
 

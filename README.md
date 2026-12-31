@@ -157,6 +157,17 @@ Firewall:
   sudo firewall-cmd --reload
   ```
 
+## Cloud sync
+
+To find notes on another network, or on a computer that was off when you wrote them, a profile can also sync through **a server of your own**. Daftr provides none: any server that follows the [contract](docs/sync/contrat-cloud.md) (in French) works. Without one, nothing goes through the Internet.
+
+- **Turn it on** in **Settings → Cloud** with the address and the access token of your server. Keep the **recovery key** shown then: without any linked device, it is the only way back to the notes.
+- **The Cloud folder** appears in the sidebar: what it holds is synced, the rest stays local. Right-click a note or a folder → **Move to the cloud** or **Move out of the cloud**.
+- **Another device** joins with **Link a device**, by a link to paste (valid 10 minutes, used once). Both screens show the same 6-digit code: allow the device only if they match. A device that already receives the profile over the local network can be given access from there, after a confirmation.
+- **Encryption** — titles, texts, tags and folder names are encrypted before they leave; the server only sees sizes, dates and how many items there are. The keys are kept in the credential store of the system, or in a `secrets` folder readable by your user only when there is none.
+
+Folder collections are not synced through the cloud yet.
+
 ## Connect an AI (MCP)
 
 1. Open **Settings → AI (MCP)** and turn on **MCP Server**. Daftr generates an access token and starts the server on `http://127.0.0.1:38427/mcp` (the port can be changed there; the status line tells if it is already taken).
