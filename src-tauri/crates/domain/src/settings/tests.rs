@@ -590,3 +590,19 @@ fn absolute(name: &str) -> String {
         .to_string_lossy()
         .into_owned()
 }
+
+#[test]
+fn bounds_the_zoom() {
+    let zoom = |percent: f64| {
+        sanitize(RawSettings {
+            zoom_percent: Some(percent),
+            ..RawSettings::default()
+        })
+    };
+
+    assert_eq!(zoom(130.0).zoom_percent, 130);
+    assert_eq!(zoom(0.0).zoom_percent, ZOOM_MIN_PERCENT);
+    assert_eq!(zoom(1e9).zoom_percent, ZOOM_MAX_PERCENT);
+    assert_eq!(zoom(f64::NAN).zoom_percent, 100);
+    assert!((zoom(130.0).zoom_factor() - 1.3).abs() < f64::EPSILON);
+}
