@@ -6,6 +6,7 @@
 
 mod account;
 mod flow;
+mod grant;
 mod join;
 mod link;
 mod status;

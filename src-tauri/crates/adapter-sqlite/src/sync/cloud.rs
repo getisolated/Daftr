@@ -3,8 +3,6 @@
 
 mod objects;
 mod receive;
-#[cfg(test)]
-mod tests;
 pub(crate) mod tree;
 
 pub(crate) use objects::CLOUD_TABLES;
@@ -14,6 +12,7 @@ use app::ports::cloud::{
     CloudApplied, CloudDoc, CloudIncoming, CloudObjectId, CloudOutgoing, CloudSent, CloudStore,
     CloudVault,
 };
+use domain::sync::DeviceKey;
 use domain::uuid::Uuid;
 use rusqlite::Connection;
 
@@ -115,6 +114,14 @@ impl CloudStore for SqliteStore {
             objects::set_cursor(transaction, cursor).map_err(storage)?;
             Ok(reception.applied)
         })
+    }
+
+    fn cloud_peer_answered(&self, device: &DeviceKey) -> AppResult<bool> {
+        objects::has_peer(&self.connection(), device.as_bytes()).map_err(storage)
+    }
+
+    fn remember_cloud_peer(&self, device: &DeviceKey) -> AppResult<()> {
+        objects::put_peer(&self.connection(), device.as_bytes()).map_err(storage)
     }
 }
 

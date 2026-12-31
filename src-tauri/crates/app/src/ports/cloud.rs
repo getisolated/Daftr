@@ -1,8 +1,10 @@
 //! Port du stockage des notes cloud d'un profil : ce qui reste à envoyer, ce qui est reçu.
 //! Le stockage ne voit ni clé, ni jeton, ni serveur.
 
+use domain::sync::{DeviceKey, DeviceName};
 use domain::uuid::Uuid;
 
+use super::secrets::Secret;
 use crate::AppResult;
 use crate::sync::Update;
 
@@ -140,4 +142,35 @@ pub trait CloudStore: Send + Sync {
     fn mark_cloud_sent(&self, sent: &[CloudSent]) -> AppResult<()>;
     /// Applique une page reçue et avance le curseur, en une transaction.
     fn apply_cloud(&self, objects: &[CloudIncoming], cursor: u64) -> AppResult<CloudApplied>;
+    /// L'utilisateur a déjà répondu pour cet appareil du réseau local : on ne le redemande pas.
+    fn cloud_peer_answered(&self, device: &DeviceKey) -> AppResult<bool>;
+    /// Retient que l'utilisateur a répondu pour cet appareil, jusqu'au débranchement.
+    fn remember_cloud_peer(&self, device: &DeviceKey) -> AppResult<()>;
+}
+
+/// Accès au cloud d'un profil, transmis à un appareil lié en LAN.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CloudAccess {
+    /// Adresse du serveur.
+    pub server: String,
+    /// Jeton créé pour l'appareil destinataire.
+    pub token: Secret,
+    /// Clé de récupération du profil.
+    pub recovery: Secret,
+}
+
+/// Le cloud vu par la synchronisation LAN, qui propose à un appareil déjà lié de rejoindre le
+/// cloud d'un profil partagé.
+pub trait CloudGate: Send + Sync {
+    /// Identifiant local d'un profil.
+    type Profile;
+
+    /// Le profil est dans le cloud, et l'utilisateur n'a pas encore répondu pour `device`.
+    fn offers(&self, profile: &Self::Profile, device: &DeviceKey) -> AppResult<bool>;
+    /// Le profil n'a pas de cloud : il accepterait celui d'un autre appareil.
+    fn wants(&self, profile: &Self::Profile) -> AppResult<bool>;
+    /// `device` attend que l'utilisateur lui donne accès au cloud du profil.
+    fn requested(&self, profile: &Self::Profile, device: &DeviceKey, name: &DeviceName);
+    /// `from` a donné accès au cloud du profil.
+    fn received(&self, profile: &Self::Profile, from: &DeviceName, access: CloudAccess);
 }

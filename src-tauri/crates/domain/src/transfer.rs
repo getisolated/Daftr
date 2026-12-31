@@ -85,7 +85,7 @@ pub struct TransferPlan {
 }
 
 /// Prévoit le transfert des dossiers `folder_ids` (avec tout leur contenu) et des notes
-/// `note_ids`. Le dossier par défaut et les identifiants inconnus sont ignorés ; un élément
+/// `note_ids`. Le dossier par défaut, le dossier Cloud et les identifiants inconnus sont ignorés ; un élément
 /// déjà compris dans un dossier transféré ne l'est pas une seconde fois.
 pub fn plan_transfer(
     folders: &[Folder],
@@ -189,7 +189,11 @@ impl<'a> FolderTree<'a> {
         let wanted: HashSet<i64> = requested
             .iter()
             .copied()
-            .filter(|id| self.by_id.get(id).is_some_and(|f| !f.is_default))
+            .filter(|id| {
+                self.by_id
+                    .get(id)
+                    .is_some_and(|f| !f.is_default && !f.is_cloud_root())
+            })
             .collect();
         let mut seen = HashSet::new();
 

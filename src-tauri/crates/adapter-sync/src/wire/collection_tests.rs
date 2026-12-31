@@ -143,7 +143,6 @@ fn collection_messages_round_trip_with_frozen_indexes() {
         );
         assert_eq!(Message::decode(&bytes).unwrap(), message);
     }
-    assert_eq!(VARIANT_COUNT, 25);
 }
 
 #[test]

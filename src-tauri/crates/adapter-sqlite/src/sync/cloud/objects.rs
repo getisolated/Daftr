@@ -22,6 +22,10 @@ pub(crate) const CLOUD_TABLES: &str = "
       present INTEGER NOT NULL,
       unreadable INTEGER NOT NULL DEFAULT 0
     );
+
+    CREATE TABLE IF NOT EXISTS cloud_peers (
+      device BLOB PRIMARY KEY
+    );
 ";
 
 const TREE: &str = "cloud";
@@ -83,7 +87,25 @@ pub(super) fn join(
 }
 
 pub(super) fn forget(connection: &Connection) -> rusqlite::Result<()> {
-    connection.execute_batch("DELETE FROM cloud_vaults; DELETE FROM cloud_objects;")
+    connection.execute_batch(
+        "DELETE FROM cloud_vaults; DELETE FROM cloud_objects; DELETE FROM cloud_peers;",
+    )
+}
+
+pub(super) fn has_peer(connection: &Connection, device: &[u8; 32]) -> rusqlite::Result<bool> {
+    connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM cloud_peers WHERE device = ?)",
+        [device],
+        |row| row.get(0),
+    )
+}
+
+pub(super) fn put_peer(connection: &Connection, device: &[u8; 32]) -> rusqlite::Result<()> {
+    connection.execute(
+        "INSERT OR IGNORE INTO cloud_peers (device) VALUES (?)",
+        [device],
+    )?;
+    Ok(())
 }
 
 pub(super) fn restart(connection: &Connection, epoch: &str) -> rusqlite::Result<()> {
@@ -153,8 +175,8 @@ pub(super) fn put(
 }
 
 /// Documents à envoyer : l'arborescence, les notes cloud modifiées depuis leur dernier envoi,
-/// puis les notes que le serveur a encore et qui sont devenues locales ou ont disparu d'ici. Une note dont le
-/// dossier est inconnu n'est dans aucun des deux cas.
+/// puis les notes que le serveur a encore et qui sont devenues locales ou ont disparu d'ici.
+/// Une note dont le dossier est inconnu n'est dans aucun des deux cas.
 pub(super) fn pending(connection: &Connection) -> rusqlite::Result<Vec<CloudDoc>> {
     let mut statement = connection.prepare_cached(
         "SELECT doc FROM ( \

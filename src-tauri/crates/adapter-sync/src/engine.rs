@@ -6,6 +6,7 @@
 //! signale les changements : [`Engine::refresh`] (profils), [`Engine::local_change`]
 //! (sauvegarde), [`Engine::network_changed`] (réseau).
 
+mod cloud;
 mod collection_state;
 mod collections;
 mod links;

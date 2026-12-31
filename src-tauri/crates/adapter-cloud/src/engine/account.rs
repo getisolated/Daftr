@@ -266,6 +266,19 @@ pub(super) async fn revoke_self(client: &CloudClient) {
     }
 }
 
+/// Un secret reçu ou relu, `None` s'il est mal formé.
+pub(super) fn token_of(secret: &Secret) -> Option<AccessToken> {
+    std::str::from_utf8(secret.as_bytes())
+        .ok()
+        .and_then(AccessToken::parse)
+}
+
+pub(super) fn recovery_of(secret: &Secret) -> Option<RecoveryKey> {
+    <[u8; 32]>::try_from(secret.as_bytes())
+        .ok()
+        .map(RecoveryKey::from_bytes)
+}
+
 fn names(profile: &ProfileId) -> [SecretName; 2] {
     [SecretKind::CloudToken, SecretKind::CloudRecoveryKey].map(|kind| SecretName {
         profile: profile.clone(),
@@ -279,18 +292,8 @@ fn read_secrets(
     profile: &ProfileId,
 ) -> AppResult<Option<(AccessToken, RecoveryKey)>> {
     let [token, recovery] = names(profile);
-    let token = secrets.read(&token)?;
-    let recovery = secrets.read(&recovery)?;
-    let token = token.and_then(|secret| {
-        std::str::from_utf8(secret.as_bytes())
-            .ok()
-            .and_then(AccessToken::parse)
-    });
-    let recovery = recovery.and_then(|secret| {
-        <[u8; 32]>::try_from(secret.as_bytes())
-            .ok()
-            .map(RecoveryKey::from_bytes)
-    });
+    let token = secrets.read(&token)?.as_ref().and_then(token_of);
+    let recovery = secrets.read(&recovery)?.as_ref().and_then(recovery_of);
     Ok(token.zip(recovery))
 }
 

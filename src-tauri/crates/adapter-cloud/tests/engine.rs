@@ -2,7 +2,7 @@
 //! test. Rythme accéléré.
 
 // `allow-unwrap-in-tests` ne couvre pas les fonctions d'aide d'un test d'intégration
-#![allow(clippy::unwrap_used, clippy::panic)]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 #[path = "sync/device.rs"]
 #[allow(dead_code)]
@@ -372,4 +372,47 @@ async fn an_unreachable_server_is_retried_and_pausing_stops_everything() {
     assert_eq!(pc.state(), None);
     pc.engine.start().await.unwrap();
     until("relancé", || pc.state() == Some(CloudState::Offline)).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lan_device_adopts_the_access_it_was_granted() {
+    let server = TestServer::start(0, Config::default()).await.unwrap();
+    let (pc, laptop) = (Install::new(1), Install::new(2));
+    pc.connect(&server, None).await.unwrap();
+
+    let access = pc.engine.grant(&profile(), &name("PC-Portable")).await;
+    laptop
+        .engine
+        .adopt(&profile(), &access.unwrap())
+        .await
+        .unwrap();
+    let devices = pc.engine.devices(&profile()).await.unwrap();
+    assert!(
+        devices
+            .iter()
+            .any(|device| device.name.as_deref() == Some("PC-Portable"))
+    );
+    assert_eq!(laptop.secrets_count(), 2);
+
+    // Un accès jamais parti ne laisse aucun appareil derrière lui
+    let lost = pc.engine.grant(&profile(), &name("Perdu")).await.unwrap();
+    pc.engine.withdraw(&lost).await.unwrap();
+    assert_eq!(
+        pc.engine.devices(&profile()).await.unwrap().len(),
+        devices.len()
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_answer_about_a_device_is_kept_until_the_cloud_is_left() {
+    let server = TestServer::start(0, Config::default()).await.unwrap();
+    let pc = Install::new(1);
+    pc.connect(&server, None).await.unwrap();
+    let laptop = domain::sync::DeviceKey::from_bytes([7; 32]);
+
+    assert!(!pc.device.cloud.cloud_peer_answered(&laptop).unwrap());
+    pc.engine.remember_peer(&profile(), &laptop).await.unwrap();
+    assert!(pc.device.cloud.cloud_peer_answered(&laptop).unwrap());
+    pc.engine.disconnect(&profile(), false).await.unwrap();
+    assert!(!pc.device.cloud.cloud_peer_answered(&laptop).unwrap());
 }

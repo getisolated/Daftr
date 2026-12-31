@@ -3,9 +3,10 @@
 
 use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use app::AppResult;
+use app::ports::cloud::{CloudAccess, CloudGate};
 use app::ports::collection_sync::{CollectionDisk, CollectionInbox};
 use app::ports::sync::{SyncEvent, SyncEvents, SyncStatus};
 use app::ports::trust::TrustStore;
@@ -14,7 +15,7 @@ use domain::uuid::Uuid;
 use platform::sync::lock;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::UnboundedSender;
-use tokio::sync::{Notify, watch};
+use tokio::sync::{Notify, oneshot, watch};
 use tokio::task::{AbortHandle, JoinHandle};
 
 use super::collection_state::ShareRuntime;
@@ -26,8 +27,24 @@ use crate::keys::{DeviceIdentity, Fingerprint};
 use crate::pairing::{PairingMode, PairingState};
 use crate::stores::{ProfileKey, Stores};
 
+/// Signale une seule fois que l'accès au cloud est parti (`Command` se clone).
+#[derive(Debug, Clone)]
+pub(crate) struct Sent(Arc<Mutex<Option<oneshot::Sender<bool>>>>);
+
+impl Sent {
+    /// Enveloppe l'attente de l'appelant.
+    pub(crate) fn new(sender: oneshot::Sender<bool>) -> Self {
+        Self(Arc::new(Mutex::new(Some(sender))))
+    }
+
+    /// L'attente, si elle n'a pas déjà eu sa réponse.
+    pub(crate) fn take(&self) -> Option<oneshot::Sender<bool>> {
+        lock(&self.0).take()
+    }
+}
+
 /// Ordre envoyé à une session.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub(crate) enum Command<P> {
     /// Réannoncer les espaces (profils ou appartenance changés).
     Announce,
@@ -48,6 +65,17 @@ pub(crate) enum Command<P> {
     },
     /// Arrêter de partager une collection avec cet appareil.
     StopShare(Uuid),
+    /// Un profil vient d'être branché sur le cloud : le proposer aux appareils qui le partagent.
+    OfferClouds,
+    /// Donner à cet appareil l'accès au cloud d'un profil.
+    CloudAccess {
+        /// Le profil.
+        profile: P,
+        /// L'accès.
+        access: CloudAccess,
+        /// Prévenu du départ.
+        sent: Sent,
+    },
     /// L'appareil vient d'être retiré : lui dire (s'il comprend le message) et fermer.
     Removed,
 }
@@ -138,6 +166,7 @@ pub(crate) struct Shared<P: ProfileKey> {
     pub pairing_state: watch::Sender<PairingState>,
     /// Réveille la recherche d'appareils en mode appairage.
     pub sightings: Notify,
+    cloud: OnceLock<Arc<dyn CloudGate<Profile = P>>>,
     state: Mutex<State<P>>,
 }
 
@@ -185,6 +214,7 @@ impl<P: ProfileKey> Shared<P> {
             runtime: deps.runtime,
             pairing_state: watch::Sender::new(PairingState::Inactive),
             sightings: Notify::new(),
+            cloud: OnceLock::new(),
             state: Mutex::new(state),
         })
     }
@@ -192,6 +222,18 @@ impl<P: ProfileKey> Shared<P> {
     /// L'état, verrouillé : jamais tenu pendant une attente.
     pub(crate) fn state(&self) -> MutexGuard<'_, State<P>> {
         lock(&self.state)
+    }
+
+    /// Le cloud de l'installation, s'il est branché.
+    pub(crate) fn cloud(&self) -> Option<&Arc<dyn CloudGate<Profile = P>>> {
+        self.cloud.get()
+    }
+
+    /// Branche le cloud, une seule fois.
+    pub(crate) fn set_cloud(&self, gate: Arc<dyn CloudGate<Profile = P>>) {
+        if self.cloud.set(gate).is_err() {
+            tracing::warn!("cloud déjà branché");
+        }
     }
 
     /// Publie un événement vers l'interface.
