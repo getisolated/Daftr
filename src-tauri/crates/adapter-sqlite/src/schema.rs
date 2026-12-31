@@ -7,7 +7,7 @@ use std::path::Path;
 use app::notes::tags;
 use app::{AppError, AppResult};
 use domain::tags::{LEGACY_QUICK_NOTE_TAG, QUICK_NOTE_TAG, rename_tag};
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, TransactionBehavior, params};
 
 pub(crate) const BASE_SCHEMA: &str = "
     CREATE TABLE IF NOT EXISTS notes (
@@ -63,7 +63,12 @@ const COLLECTIONS_TABLE: &str = "
 ";
 
 /// Journal WAL (lectures pendant les écritures) et clés étrangères (cascades des dossiers).
-pub(crate) fn configure(connection: &Connection) -> rusqlite::Result<()> {
+///
+/// Une transaction prend le verrou d'écriture dès son début : un profil non actif a plusieurs
+/// connexions, et SQLite refuse sans attendre (« database is locked ») une transaction qui lit
+/// puis écrit quand une autre connexion a écrit entre-temps.
+pub(crate) fn configure(connection: &mut Connection) -> rusqlite::Result<()> {
+    connection.set_transaction_behavior(TransactionBehavior::Immediate);
     connection.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))?;
     connection.pragma_update(None, "foreign_keys", "ON")
 }
