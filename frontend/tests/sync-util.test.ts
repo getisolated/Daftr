@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import type { PairingTicket, SyncStatus } from '../src/app/core/models/sync.model';
+import type { PairingTicket, ProfileOffer, SyncStatus } from '../src/app/core/models/sync.model';
 import {
-  deviceIcon, deviceIconLabel, formatCountdown, formatPairingCode, isPairingCode, needsNewPairingCode, normalizePairingCode, pairingAddresses,
-  remainingMs, remoteChangeLabel, remoteDeletionLabel, shortDeviceId, svgDataUrl, syncErrorMessage, syncIndicator, syncReason,
+  deviceIcon, deviceIconLabel, formatCountdown, formatPairingCode, isPairingCode, needsNewPairingCode, nextProfileOffer, normalizePairingCode,
+  pairingAddresses, profileOfferKey, remainingMs, remoteChangeLabel, remoteDeletionLabel, shortDeviceId, svgDataUrl, syncErrorMessage, syncIndicator, syncReason,
 } from '../src/app/core/utils/sync.util';
 
 function status(state: SyncStatus['state'], devices: number | null = null, reason: string | null = null): SyncStatus {
@@ -33,6 +33,25 @@ describe('syncIndicator', () => {
     expect(shown?.reason).toContain('pare-feu');
     expect(syncReason('discovery_failed', 'en')).toContain('discovered');
     expect(syncReason('weird', 'en')).toBe('Unexpected failure (weird).');
+  });
+});
+
+describe('nextProfileOffer', () => {
+  const offer = (device: string, spaceId: string): ProfileOffer => ({ spaceId, name: 'Work', device: { key: device, name: 'Laptop' } });
+
+  it('has nothing to ask without an offer', () => {
+    expect(nextProfileOffer(null, new Set())).toBeNull();
+    expect(nextProfileOffer({ offers: [], currentProfileId: 'default' }, new Set())).toBeNull();
+  });
+
+  it('asks about the first offer not put off', () => {
+    const [first, second] = [offer('a', 's1'), offer('b', 's1')];
+    const offers = { offers: [first, second], currentProfileId: null };
+
+    expect(nextProfileOffer(offers, new Set())).toBe(first);
+    // The same profile offered by another device is another offer
+    expect(nextProfileOffer(offers, new Set([profileOfferKey(first)]))).toBe(second);
+    expect(nextProfileOffer(offers, new Set([first, second].map(profileOfferKey)))).toBeNull();
   });
 });
 

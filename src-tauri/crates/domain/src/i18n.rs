@@ -90,9 +90,7 @@ pub enum MessageKey {
     MenuCloseWindow,
     /// Synchronisation : nom de cet appareil quand le nom d'hôte est introuvable.
     SyncDefaultDeviceName,
-    /// Synchronisation : nom proposé pour un profil sans nom.
-    SyncDefaultSpaceName,
-    /// Synchronisation : nom d'un profil cloné dont l'original n'a pas de nom (le profil par
+    /// Synchronisation : nom donné sur un autre appareil à un profil sans nom (le profil par
     /// défaut), comme l'interface l'affiche.
     SyncDefaultProfileName,
 }
@@ -140,7 +138,6 @@ fn english(key: MessageKey) -> &'static str {
         MessageKey::MenuZoom => "Zoom",
         MessageKey::MenuCloseWindow => "Close Window",
         MessageKey::SyncDefaultDeviceName => "Computer",
-        MessageKey::SyncDefaultSpaceName => "My notes",
         MessageKey::SyncDefaultProfileName => "Default profile",
     }
 }
@@ -176,7 +173,6 @@ fn french(key: MessageKey) -> &'static str {
         MessageKey::MenuZoom => "Réduire/agrandir",
         MessageKey::MenuCloseWindow => "Fermer la fenêtre",
         MessageKey::SyncDefaultDeviceName => "Ordinateur",
-        MessageKey::SyncDefaultSpaceName => "Mes notes",
         MessageKey::SyncDefaultProfileName => "Profil par défaut",
     }
 }

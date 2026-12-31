@@ -105,8 +105,9 @@ pub(crate) struct ProfileInfoEntry {
     pub name: Option<String>,
     /// Image de l'icône (PNG ou WebP), absente sans icône.
     pub icon: Option<Vec<u8>>,
-    /// Le profil partagé est le profil par défaut de l'émetteur : le destinataire le fusionne
-    /// avec le sien au lieu d'en créer un clone.
+    /// Le profil partagé est le profil par défaut de l'émetteur. Ignoré ici, où l'utilisateur
+    /// choisit ; toujours envoyé, car les versions antérieures s'en servent pour fusionner les
+    /// deux profils par défaut.
     pub is_default: bool,
 }
 

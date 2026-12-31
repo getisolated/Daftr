@@ -160,10 +160,9 @@ pub trait SyncProfiles: Send + Sync {
         name: Option<&str>,
         icon: Option<&ProfileIcon>,
     ) -> AppResult<Self::Profile>;
-    /// Le profil par défaut de cette installation, s'il existe encore et n'est pas
-    /// synchronisé : un profil par défaut partagé par un autre appareil le rejoint au lieu de
-    /// créer un clone.
-    fn default_profile_to_merge(&self) -> AppResult<Option<Self::Profile>>;
+    /// Le profil courant de cette installation (verrouillé compris), s'il n'est pas déjà
+    /// synchronisé : l'utilisateur peut y recevoir un profil partagé au lieu d'en créer un.
+    fn current_profile_to_merge(&self) -> AppResult<Option<Self::Profile>>;
     /// Les profils synchronisés, actifs ou non.
     fn synced_profiles(&self) -> AppResult<Vec<SyncedProfile<Self::Profile>>>;
     /// Tous les profils de l'installation, synchronisés ou non.
@@ -279,10 +278,13 @@ pub enum SyncEvent<P> {
         /// Son nom.
         name: DeviceName,
     },
-    /// Un profil partagé par un appareil a été accepté d'office : un nouveau profil local en
-    /// est le clone, la synchronisation initiale démarre.
+    /// Les profils reçus en attente du choix de l'utilisateur (nouveau profil ou profil
+    /// courant) ont changé : à relire par la commande d'état.
+    ProfileOffersChanged,
+    /// Le contenu d'un profil partagé par un appareil est arrivé, dans un nouveau profil ou
+    /// dans celui choisi par l'utilisateur ; la synchronisation initiale démarre.
     ProfileReceived {
-        /// Le profil créé, ou le profil par défaut existant quand `merged`.
+        /// Le profil créé, ou le profil existant quand `merged`.
         profile: P,
         /// Son nom (celui du profil d'origine, ou le nom par défaut).
         name: String,
@@ -290,8 +292,7 @@ pub enum SyncEvent<P> {
         device: DeviceKey,
         /// Son nom.
         device_name: DeviceName,
-        /// Le profil par défaut de l'appareil a été fusionné avec celui d'ici (aucun profil
-        /// créé).
+        /// Le contenu a rejoint un profil existant (aucun profil créé).
         merged: bool,
     },
     /// Un appareil propose des collections : rien n'est écrit avant l'activation. Toutes les

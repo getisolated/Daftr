@@ -1,7 +1,7 @@
 import { Language } from '../i18n/language.model';
 import { translate, translatePlural } from '../i18n/translate';
 import { TranslationKey } from '../i18n/translations';
-import { DeviceIcon, DeviceKind, PairingTicket, SyncIndicator, SyncStatus } from '../models/sync.model';
+import { DeviceIcon, DeviceKind, PairingTicket, ProfileOffer, ProfileOffers, SyncIndicator, SyncStatus } from '../models/sync.model';
 
 /** Number of digits of a pairing code. */
 export const PAIRING_CODE_LENGTH = 6;
@@ -52,6 +52,16 @@ const REASON_KEYS: Readonly<Record<string, TranslationKey>> = {
   listen_failed: 'sync.reason.listen_failed',
   discovery_failed: 'sync.reason.discovery_failed',
 };
+
+/** Identity of a profile offer: the same profile can be offered by two devices. */
+export function profileOfferKey(offer: ProfileOffer): string {
+  return `${offer.device.key}|${offer.spaceId}`;
+}
+
+/** The first offer not put off by the user, `null` without one. */
+export function nextProfileOffer(offers: ProfileOffers | null, postponed: ReadonlySet<string>): ProfileOffer | null {
+  return offers?.offers.find(offer => !postponed.has(profileOfferKey(offer))) ?? null;
+}
 
 /** Message of a failed sync command, translated; an unknown cause keeps its text after a generic sentence. */
 export function syncErrorMessage(error: unknown, language: Language): string {

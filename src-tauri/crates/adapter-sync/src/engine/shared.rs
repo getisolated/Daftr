@@ -18,6 +18,7 @@ use tokio::sync::{Notify, watch};
 use tokio::task::{AbortHandle, JoinHandle};
 
 use super::collection_state::ShareRuntime;
+use super::incoming::{OfferTarget, PendingProfile};
 use super::{EngineConfig, EngineDeps};
 use crate::clock::Clock;
 use crate::discovery::Discovery;
@@ -35,6 +36,8 @@ pub(crate) enum Command<P> {
     Push(P),
     /// Envoyer les offres en attente pour cet appareil.
     SendOffers,
+    /// L'utilisateur a choisi où recevoir ce profil proposé : l'accepter.
+    AcceptOffer(SpaceId),
     /// Les partages de collections ont changé : offres, manifestes, partages arrêtés.
     CollectionsChanged,
     /// Des fichiers d'une collection partagée ont changé sur le disque.
@@ -109,6 +112,10 @@ pub(crate) struct State<P> {
     pub next_session: u64,
     pub pairing: Option<PairingMode>,
     pub outgoing_offers: HashMap<DeviceKey, Vec<P>>,
+    /// Profils reçus en attente du choix de l'utilisateur, dans l'ordre d'arrivée.
+    pub incoming_offers: Vec<PendingProfile>,
+    /// Choix faits, jusqu'à la fin de la réception.
+    pub offer_targets: HashMap<(DeviceKey, SpaceId), OfferTarget<P>>,
     /// Espaces rejoints dont la synchronisation initiale n'est pas finie.
     pub joining: HashSet<SpaceId>,
     /// Collections partagées : résumé du dossier et avancement par appareil.
@@ -163,6 +170,8 @@ impl<P: ProfileKey> Shared<P> {
             next_session: 0,
             pairing: None,
             outgoing_offers: HashMap::new(),
+            incoming_offers: Vec::new(),
+            offer_targets: HashMap::new(),
             joining: HashSet::new(),
             collections: HashMap::new(),
             pending_share_pushes: HashSet::new(),
