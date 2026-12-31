@@ -9,6 +9,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { LinkStatus } from '../../core/utils/note-paths.util';
 import { headingSlug, linkAnchor } from '../../core/utils/heading-anchor.util';
 import { findActiveHeading, headingBlockIndexes } from '../../core/utils/outline-tracking.util';
+import { ScrollLead } from '../../core/utils/scroll-lead.util';
 import { ImageResolver, createMarkdownRenderer, renderMarkdown } from '../../shared/markdown/markdown-renderer';
 import { highlightCodeBlocks, renderMermaidBlocks } from '../../shared/markdown/preview-enhancers';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -33,6 +34,10 @@ const FIND_CURRENT_HIGHLIGHT = 'daftr-find-current';
   host: {
     '(click)': 'onClick($event)',
     '(scroll)': 'onScroll()',
+    '(wheel)': 'lead.take()',
+    '(pointerdown)': 'lead.take()',
+    '(touchstart)': 'lead.take()',
+    '(keydown)': 'lead.take()',
   },
   template: `<article class="markdown-body" [innerHTML]="html()"></article>`,
   styleUrls: ['./markdown-preview.component.scss'],
@@ -63,8 +68,8 @@ export class MarkdownPreviewComponent {
   /** Chapter being read (index in `headingLines`), each time it changes. */
   readonly activeHeadingChange = output<number>();
 
-  /** Set while the preview scrolls because of the editor: that scroll must not be echoed back. */
-  private syncing = false;
+  /** Only the scrolls of the user are told to the editor, never those of a rendering or of the sync itself. */
+  protected readonly lead = new ScrollLead();
   /** Last search request scrolled to: the highlights are redrawn after each rendering, the scroll happens once. */
   private revealed: PreviewFind | null = null;
   /** Offsets of the headings in the scrolled content: measured once, kept until the rendering or its size changes. */
@@ -80,6 +85,12 @@ export class MarkdownPreviewComponent {
   protected readonly html = computed<SafeHtml>(() => this.sanitizer.bypassSecurityTrustHtml(renderMarkdown(this.renderer(), this.content(), this.resolveImage() ?? undefined)));
 
   constructor() {
+    // A new rendering moves the scroll by itself
+    effect(() => {
+      this.html();
+      this.lead.release();
+    });
+
     effect(() => {
       const request = this.scrollRequest();
 
@@ -158,7 +169,7 @@ export class MarkdownPreviewComponent {
     const ratio = next && index >= 0 ? (line - current.line) / (next.line - current.line) : 0;
     const top = next ? current.top + ratio * (next.top - current.top) : current.top;
 
-    this.syncing = true;
+    this.lead.release();
     this.host.nativeElement.scrollTop = Math.max(0, top - SYNC_TOP_MARGIN_PX);
   }
 
@@ -180,13 +191,12 @@ export class MarkdownPreviewComponent {
   }
 
   restoreScroll(top: number): void {
-    this.syncing = true;
+    this.lead.release();
     this.host.nativeElement.scrollTop = top;
   }
 
   protected onScroll(): void {
-    if (this.syncing) {
-      this.syncing = false;
+    if (!this.lead.isUserScroll()) {
       return;
     }
 

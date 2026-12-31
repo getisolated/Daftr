@@ -26,6 +26,8 @@ import { OutlineHeading, extractHeadings, findHeadingByAnchor } from '../../shar
 import { findActiveHeading, revealScrollTop } from '../../core/utils/outline-tracking.util';
 import { linkAnchor } from '../../core/utils/heading-anchor.util';
 import { cursorResync } from '../../shared/codemirror/cursor-resync';
+import { keepCaretInView } from '../../shared/codemirror/keep-caret-in-view';
+import { hiddenSearchPanel } from '../../shared/codemirror/hidden-search-panel';
 import { linkNavigation } from '../../shared/codemirror/link-navigation';
 import { noteLinkCompletion } from '../../shared/codemirror/note-link-completion';
 import { DesktopBridgeService } from '../../core/services/desktop-bridge.service';
@@ -75,7 +77,7 @@ import { FindPanelComponent } from '../find/find-panel.component';
 import { PreviewFind } from '../../core/models/find.model';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { translatorFacet } from '../../shared/codemirror/translator';
-import { remoteTransaction } from '../../shared/codemirror/remote-changes';
+import { reloadTransaction, remoteTransaction } from '../../shared/codemirror/remote-changes';
 import { SyncService } from '../../core/services/sync.service';
 import { NotesSynced } from '../../core/models/sync.model';
 import { remoteChangeLabel, remoteDeletionLabel } from '../../core/utils/sync.util';
@@ -83,13 +85,6 @@ import { CollectionConflictBannerComponent } from '../sync/collection-conflict-b
 
 /** The multi-cursor commands of the search keymap are rebindable shortcuts (see buildShortcutsKeymap): their defaults would stay bound. */
 const MULTI_CURSOR_COMMANDS = new Set<Command>([selectNextOccurrence, selectSelectionMatches]);
-
-/** CodeMirror's search needs a panel to keep its matches highlighted: an empty, hidden one (the find panel is the UI). */
-function hiddenSearchPanel(): HTMLElement {
-  const dom = document.createElement('div');
-  dom.hidden = true;
-  return dom;
-}
 
 /** How long the anchor of a followed link waits for the file it opens (a collection file is read from the disk). */
 const CARRIED_ANCHOR_MS = 3000;
@@ -834,7 +829,7 @@ export class EditorComponent implements OnDestroy, OnChanges {
       bracketMatching(),
       // CodeMirror keeps the search state (query, highlights); the UI is the find panel of the right column
       // Matches are centered like VS Code: at the edge of the editor, a match could stay under the formatting bar
-      search({ createPanel: () => ({ dom: hiddenSearchPanel() }), scrollToMatch: range => EditorView.scrollIntoView(range, { y: 'center' }) }),
+      search({ createPanel: hiddenSearchPanel, scrollToMatch: range => EditorView.scrollIntoView(range, { y: 'center' }) }),
       keymap.of([
         ...closeBracketsKeymap,
         ...defaultKeymap,
@@ -876,6 +871,7 @@ export class EditorComponent implements OnDestroy, OnChanges {
       this.trailingLineCompartment.of(this.buildTrailingLine(settings)),
       linkNavigation(target => this.followLink(target)),
       cursorResync,
+      keepCaretInView,
       EditorView.domEventHandlers({
         scroll: (_event, view) => {
           this.refreshActiveHeading(view);
@@ -1670,9 +1666,14 @@ export class EditorComponent implements OnDestroy, OnChanges {
     }
 
     this.fileContentOnDisk = content;
-    this.isUpdatingFromModel = true;
-    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: content } });
-    this.isUpdatingFromModel = false;
+    const spec = reloadTransaction(view.state, content);
+
+    if (spec) {
+      this.isUpdatingFromModel = true;
+      view.dispatch(spec);
+      this.isUpdatingFromModel = false;
+    }
+
     this.activeNote.update(n => (n ? { ...n, content } : n));
   }
 
