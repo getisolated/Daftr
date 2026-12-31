@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use presentation::Services;
 use tauri::{AppHandle, Manager};
 
+use crate::cloud::CloudState;
 use crate::mcp::McpState;
 use crate::shortcut::ShortcutState;
 use crate::sync::SyncState;
@@ -29,11 +30,13 @@ pub struct DesktopState {
     pub mcp: McpState,
     /// Synchronisation entre appareils.
     pub sync: SyncState,
+    /// Synchronisation cloud.
+    pub cloud: CloudState,
 }
 
 impl DesktopState {
     /// État initial.
-    pub fn new(services: Services, sync: SyncState) -> Self {
+    pub fn new(services: Services, sync: SyncState, cloud: CloudState) -> Self {
         Self {
             services,
             quitting: AtomicBool::new(false),
@@ -43,6 +46,7 @@ impl DesktopState {
             updates: UpdateState::default(),
             mcp: McpState::default(),
             sync,
+            cloud,
         }
     }
 

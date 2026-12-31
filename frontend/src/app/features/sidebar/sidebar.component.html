@@ -74,7 +74,7 @@
         [style.--indent]="(24 + row.depth * 14) + 'px'"
         [attr.data-line]="lineSide('f' + row.node.folder.id)"
         tabindex="0"
-        [attr.draggable]="!row.node.folder.isDefault && editingFolderId() !== row.node.folder.id"
+        [attr.draggable]="!isFixed(row.node.folder) && editingFolderId() !== row.node.folder.id"
         (click)="onFolderClick(row.node, $event)"
         (keydown.enter)="onFolderClick(row.node)"
         (keydown.f2)="onFolderKeydown($event, row.node, 'F2')"
@@ -94,7 +94,11 @@
           <polyline points="9 6 15 12 9 18"/>
         </svg>
         <svg class="row-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+          @if (row.node.folder.isCloudRoot) {
+            <path d="M17.5 19a4.5 4.5 0 0 0 .5-8.97A6 6 0 0 0 6.3 11.1 4 4 0 0 0 7 19z"/>
+          } @else {
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+          }
         </svg>
         @if (editingFolderId() === row.node.folder.id) {
           <input
@@ -213,6 +217,7 @@
   }
   <!-- Active profile, its menu of profiles on hover -->
   <app-sync-indicator />
+  <app-cloud-indicator />
   <app-profile-switcher />
   <button class="footer-btn" (click)="openSettings()" [title]="i18n.t('sidebar.footer.settings', { shortcut: shortcutLabel('settings.open') })">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

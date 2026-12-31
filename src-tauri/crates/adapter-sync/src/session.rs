@@ -4,6 +4,7 @@
 //! par un (l'ordre de TCP garantit qu'un `Done` arrive après les updates qu'il clôt).
 
 mod catchup;
+mod cloud;
 mod collections;
 mod offers;
 mod transfer;
@@ -26,8 +27,8 @@ use crate::noise::{Channel, ChannelReader, ChannelWriter};
 use crate::pairing::LinkedDevice;
 use crate::stores::{self, ProfileKey};
 use crate::wire::{
-    self, FEATURE_COLLECTIONS, FEATURE_PROFILE_INFO, FEATURE_REMOVED, Hello, MAX_SPACES, Message,
-    PROTOCOL_VERSION,
+    self, FEATURE_CLOUD, FEATURE_COLLECTIONS, FEATURE_PROFILE_INFO, FEATURE_REMOVED, Hello,
+    MAX_SPACES, Message, PROTOCOL_VERSION,
 };
 
 use catchup::Round;
@@ -83,6 +84,8 @@ pub(crate) fn spawn<P: ProfileKey>(
         shares: HashMap::new(),
         offered_collections: HashSet::new(),
         pending_sent: false,
+        clouds_offered: HashSet::new(),
+        clouds_wanted: HashSet::new(),
     };
     shared.runtime.spawn(session.run(reader, receiver));
     true
@@ -126,6 +129,10 @@ struct Session<P: ProfileKey> {
     offered_collections: HashSet<Uuid>,
     /// La liste des collections reçues en attente a été envoyée dans cette session.
     pending_sent: bool,
+    /// Profils dont nous avons proposé le cloud dans cette session.
+    clouds_offered: HashSet<SpaceId>,
+    /// Profils dont nous avons demandé le cloud dans cette session.
+    clouds_wanted: HashSet<SpaceId>,
 }
 
 type Inbound = UnboundedReceiver<Result<Message>>;
@@ -240,6 +247,12 @@ impl<P: ProfileKey> Session<P> {
             }
             Message::FileAck { share, path, hash } => self.on_file_ack(share, path, hash).await,
             Message::ShareStop { share } => self.on_share_stop(share).await,
+            Message::CloudOffer { space } => self.on_cloud_offer(space).await,
+            Message::CloudWanted { space } => {
+                self.on_cloud_wanted(space);
+                Ok(())
+            }
+            Message::CloudAccess(entry) => self.on_cloud_access(entry),
             Message::Removed => Ok(()),
             Message::Open(_) | Message::Spake(_) | Message::Confirm(_) | Message::Refused(_) => {
                 Err(Error::Unexpected)
@@ -265,6 +278,19 @@ impl<P: ProfileKey> Session<P> {
                 self.collection_answer(share, accepted).await
             }
             Command::StopShare(share) => self.stop_share(share).await,
+            Command::OfferClouds => self.offer_clouds().await,
+            Command::CloudAccess {
+                profile,
+                access,
+                sent,
+            } => {
+                let delivered = self.send_cloud_access(&profile, &access).await?;
+                // L'appelant attend de savoir si l'accès est parti
+                if let Some(sent) = sent.take() {
+                    let _ = sent.send(delivered);
+                }
+                Ok(())
+            }
             // Traité par la boucle de la session (voir `serve`)
             Command::Removed => Ok(()),
         }
@@ -311,7 +337,7 @@ impl<P: ProfileKey> Session<P> {
             name: self.shared.state().device_name.as_str().to_owned(),
             spaces: spaces.keys().map(|space| *space.as_bytes()).collect(),
             kind: self.shared.config.device_kind,
-            features: FEATURE_COLLECTIONS | FEATURE_PROFILE_INFO | FEATURE_REMOVED,
+            features: self.features(),
         };
         self.send(&Message::Hello(hello)).await?;
 
@@ -319,6 +345,15 @@ impl<P: ProfileKey> Session<P> {
         self.local = spaces;
         self.spaces_changed(&before).await?;
         self.sync_collections().await
+    }
+
+    /// Le passage au cloud n'est annoncé que si l'application a un cloud à brancher.
+    fn features(&self) -> u8 {
+        let base = FEATURE_COLLECTIONS | FEATURE_PROFILE_INFO | FEATURE_REMOVED;
+        match self.shared.cloud() {
+            Some(_) => base | FEATURE_CLOUD,
+            None => base,
+        }
     }
 
     async fn on_hello(&mut self, hello: Hello) -> Result<()> {
@@ -427,7 +462,7 @@ impl<P: ProfileKey> Session<P> {
         for space in now.difference(before).copied().collect::<Vec<_>>() {
             self.start_round(space).await?;
         }
-        Ok(())
+        self.offer_clouds().await
     }
 
     /// Après l'application de modifications distantes : événements, propagation vers les

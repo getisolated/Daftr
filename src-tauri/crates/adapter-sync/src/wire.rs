@@ -6,6 +6,7 @@
 //! [`Hello`], lu de façon tolérante (voir [`Hello`]). Les identifiants voyagent en octets
 //! (`SpaceId`) ou en texte (`DocId` : `space` ou `note:<uuid>`) et sont validés à la réception.
 
+mod cloud;
 mod files;
 
 use std::fmt;
@@ -16,6 +17,7 @@ use domain::sync::{DeviceKind, DeviceName, DocId, SpaceId};
 use serde::de::{self, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+pub(crate) use cloud::{CloudAccessEntry, FEATURE_CLOUD};
 pub(crate) use files::{
     FEATURE_COLLECTIONS, FEATURE_PROFILE_INFO, FEATURE_REMOVED, MANIFEST_PART, MAX_OFFERED,
     OfferedCollection, ProfileInfoEntry, WireEntry, file_entry, wire_entry,
@@ -338,10 +340,23 @@ pub(crate) enum Message {
     /// L'émetteur a retiré le destinataire de ses appareils (voir [`FEATURE_REMOVED`]) : le
     /// destinataire, s'il fait confiance à l'émetteur, coupe le lien de son côté. Sans charge.
     Removed,
+    /// L'émetteur a le cloud du profil de cet espace (variantes suivantes : voir
+    /// [`FEATURE_CLOUD`]).
+    CloudOffer {
+        /// Espace.
+        space: [u8; 32],
+    },
+    /// Réponse à `CloudOffer` : l'émetteur n'a pas de cloud pour ce profil.
+    CloudWanted {
+        /// Espace.
+        space: [u8; 32],
+    },
+    /// L'utilisateur a accepté : accès au cloud du profil.
+    CloudAccess(CloudAccessEntry),
 }
 
 /// Nombre de variantes de [`Message`] : tout indice au-delà vient d'une version plus récente.
-const VARIANT_COUNT: u8 = 25;
+const VARIANT_COUNT: u8 = 28;
 
 impl Message {
     /// Encode le message.
@@ -408,6 +423,9 @@ mod collection_tests;
 
 #[cfg(test)]
 mod tests {
+    use app::ports::cloud::CloudAccess;
+    use app::ports::secrets::Secret;
+
     use super::*;
 
     fn hello(kind: DeviceKind) -> Hello {
@@ -520,10 +538,25 @@ mod tests {
     }
 
     #[test]
-    fn removed_is_the_last_variant_and_round_trips() {
+    fn removed_and_the_cloud_messages_close_the_enumeration() {
         let bytes = Message::Removed.encode().unwrap();
         assert_eq!(bytes, [24]);
         assert_eq!(Message::decode(&bytes).unwrap(), Message::Removed);
+        let offer = Message::CloudOffer { space: [1; 32] };
+        assert_eq!(offer.encode().unwrap()[0], 25);
+        let access = CloudAccess {
+            server: "https://notes.example.org".to_owned(),
+            token: Secret::new(vec![1]),
+            recovery: Secret::new(vec![2; 32]),
+        };
+        let message = Message::CloudAccess(CloudAccessEntry::new([1; 32], &access));
+        let bytes = message.encode().unwrap();
+        assert_eq!(bytes[0], VARIANT_COUNT - 1);
+        assert!(!format!("{message:?}").contains('2'));
+        let Message::CloudAccess(entry) = Message::decode(&bytes).unwrap() else {
+            panic!("CloudAccess attendu");
+        };
+        assert_eq!(entry.open().unwrap(), access);
         // Le premier indice inconnu est le suivant
         assert!(matches!(
             Message::decode(&[VARIANT_COUNT]),
@@ -533,8 +566,13 @@ mod tests {
 
     #[test]
     fn the_removed_feature_bit_is_distinct_and_round_trips_in_hello() {
-        let bits = [FEATURE_COLLECTIONS, FEATURE_PROFILE_INFO, FEATURE_REMOVED];
-        assert_eq!(bits.iter().fold(0, |all, bit| all | bit), 0b1110);
+        let bits = [
+            FEATURE_COLLECTIONS,
+            FEATURE_PROFILE_INFO,
+            FEATURE_REMOVED,
+            FEATURE_CLOUD,
+        ];
+        assert_eq!(bits.iter().fold(0, |all, bit| all | bit), 0b1_1110);
         let mut announced = hello(DeviceKind::Laptop);
         announced.features = FEATURE_REMOVED;
         let bytes = Message::Hello(announced).encode().unwrap();

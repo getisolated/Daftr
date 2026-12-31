@@ -8,6 +8,10 @@ export interface Folder {
   createdAt: string;
   /** The default folder always exists: it can be neither deleted nor moved, and receives the notes created on the fly. */
   isDefault: boolean;
+  /** Synced through the cloud: the Cloud folder and everything below it. */
+  isCloud: boolean;
+  /** The Cloud folder itself: it can be neither renamed, moved nor deleted. */
+  isCloudRoot: boolean;
   /** Manual position among the siblings; `null` until the user reorders (then alphabetical, after the ordered ones). */
   sortOrder: number | null;
   /** `#rrggbb` chosen in the sidebar, `null` for none. */
@@ -54,6 +58,8 @@ export type SidebarDialogState =
   | { kind: 'deleteFolder'; folderId: number }
   | { kind: 'deepFolder'; parentId: number }
   | { kind: 'emptyFolder'; folderId: number }
+  /** `run` takes notes out of the cloud: they disappear from the other devices. */
+  | { kind: 'leaveCloud'; transfer: boolean; run: () => Promise<void> }
   /** Several selected items at once (already reduced to the top-level ones). */
   | { kind: 'bulkDelete'; items: SidebarDragItem[] };
 

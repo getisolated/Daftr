@@ -55,12 +55,16 @@ impl FoldersService {
         self.folders.insert(&name, parent_id).map(Some)
     }
 
-    /// Renomme un dossier.
+    /// Renomme un dossier ; refusé pour le dossier Cloud.
     pub fn rename(&self, id: i64, name: &str) -> AppResult<Option<Folder>> {
         let Some(name) = normalize_folder_name(name) else {
             return Ok(None);
         };
-        if self.folders.by_id(id)?.is_none() {
+        if self
+            .folders
+            .by_id(id)?
+            .is_none_or(|folder| folder.is_cloud_root())
+        {
             return Ok(None);
         }
         self.folders.rename(id, &name)?;
@@ -102,7 +106,7 @@ impl FoldersService {
     /// (dossier par défaut ou inconnu).
     pub fn delete(&self, id: i64, mode: FolderDeleteMode) -> AppResult<Option<Vec<i64>>> {
         match self.folders.by_id(id)? {
-            Some(folder) if !folder.is_default => self.folders.delete(id, mode).map(Some),
+            Some(folder) if !is_fixed(&folder) => self.folders.delete(id, mode).map(Some),
             Some(_) | None => Ok(None),
         }
     }
@@ -133,12 +137,17 @@ impl FoldersService {
     }
 
     fn can_move(&self, folder: &Folder, parent_id: Option<i64>) -> AppResult<bool> {
-        if folder.is_default || !self.parent_exists(parent_id)? {
+        if is_fixed(folder) || !self.parent_exists(parent_id)? {
             return Ok(false);
         }
         let subtree = self.folders.subtree_ids(folder.id)?;
         Ok(is_valid_parent(&subtree, parent_id))
     }
+}
+
+/// `Inbox` et Cloud ne se déplacent ni ne se suppriment.
+fn is_fixed(folder: &Folder) -> bool {
+    folder.is_default || folder.is_cloud_root()
 }
 
 #[cfg(test)]

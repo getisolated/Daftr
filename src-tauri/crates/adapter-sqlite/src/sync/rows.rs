@@ -31,12 +31,14 @@ pub(crate) struct FolderRow {
     pub(crate) id: i64,
     /// Uuid, dossier par défaut et champs (parent en uuid).
     pub(crate) folder: LocalFolder,
+    /// Dans l'arborescence Cloud.
+    pub(crate) cloud: bool,
 }
 
 const NOTE: &str = "SELECT id, uuid, content, tags, folder_uuid, sort_order, color, created_at, \
                     updated_at, deleted_at, crdt FROM notes";
 const FOLDER: &str = "SELECT f.id, f.uuid, f.is_default, f.name, p.uuid AS parent, f.sort_order, \
-                      f.color, f.created_at FROM folders f \
+                      f.color, f.created_at, f.cloud FROM folders f \
                       LEFT JOIN folders p ON p.id = f.parent_id AND p.deleted_at IS NULL \
                       WHERE f.deleted_at IS NULL";
 
@@ -83,9 +85,9 @@ pub(crate) fn folder(connection: &Connection, id: i64) -> rusqlite::Result<Optio
         .optional()
 }
 
-/// Les dossiers vivants.
+/// Les dossiers vivants de l'espace, sans l'arborescence Cloud.
 pub(crate) fn live_folders(connection: &Connection) -> rusqlite::Result<Vec<FolderRow>> {
-    let mut statement = connection.prepare(&format!("{FOLDER} ORDER BY f.id"))?;
+    let mut statement = connection.prepare(&format!("{FOLDER} AND f.cloud = 0 ORDER BY f.id"))?;
     let rows = statement.query_map([], read_folder)?;
     rows.collect()
 }
@@ -136,5 +138,6 @@ fn read_folder(row: &Row<'_>) -> rusqlite::Result<FolderRow> {
             is_default: row.get::<_, i64>("is_default")? == 1,
             fields,
         },
+        cloud: row.get("cloud")?,
     })
 }

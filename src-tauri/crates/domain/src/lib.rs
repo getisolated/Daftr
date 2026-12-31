@@ -6,6 +6,7 @@
 #[macro_use]
 mod macros;
 
+pub mod cloud;
 pub mod collection;
 pub mod color;
 pub mod export;

@@ -21,12 +21,14 @@ import { SettingsService } from '../../core/services/settings.service';
 import { SidebarStateService } from '../../core/services/sidebar-state.service';
 import { TabsService } from '../../core/services/tabs.service';
 import { UpdateService } from '../../core/services/update.service';
+import { CloudService } from '../../core/services/cloud.service';
 import { CollectionsService } from '../../core/services/collections.service';
 import { PlatformService } from '../../core/services/platform.service';
 import { NoteExportService } from '../../core/services/note-export.service';
 import { ProfileTransferService } from '../../core/services/profile-transfer.service';
 import { ProfilesService } from '../../core/services/profiles.service';
 import { folderExportMenu, noteExportMenu, selectionExportMenu } from '../../core/utils/export-menu.util';
+import { cloudCrossings, isCloudFolder } from '../../core/utils/cloud.util';
 import { transferMenu, transferTarget } from '../../core/utils/transfer-menu.util';
 import {
   buildFolderTree,
@@ -38,6 +40,7 @@ import {
   folderDisplayName,
   folderOptions,
   insertSibling,
+  isFixedFolder,
   resolveFolderRowDrop,
   resolveNoteRowDrop,
 } from '../../core/utils/folder-tree.util';
@@ -50,6 +53,7 @@ import { ConfirmDialogAction, ConfirmDialogComponent } from '../../shared/ui/con
 import { FocusSelectDirective } from '../../shared/ui/focus-select.directive';
 import { SectionSplitterComponent } from '../../shared/ui/section-splitter.component';
 import { ProfileSwitcherComponent } from '../profiles/profile-switcher.component';
+import { CloudIndicatorComponent } from '../cloud/cloud-indicator.component';
 import { SyncIndicatorComponent } from '../sync/sync-indicator.component';
 import { CollectionsSectionComponent } from './collections-section.component';
 import { RowAddButtonComponent } from '../../shared/ui/row-add-button.component';
@@ -61,6 +65,7 @@ const ICON_RENAME = 'M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4z';
 const ICON_DELETE = 'M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2';
 const ICON_MOVE = 'M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2zM12 10l3 3-3 3M8 13h7';
 const ICON_COLOR = 'M12 2a10 10 0 1 0 0 20 2 2 0 0 0 1.5-3.3 2 2 0 0 1 1.5-3.3H17a5 5 0 0 0 5-5C22 5.9 17.5 2 12 2zM7.5 11.5h.01M10.5 7.5h.01M15.5 8.5h.01';
+const ICON_CLOUD = 'M17.5 19a4.5 4.5 0 0 0 .5-8.97A6 6 0 0 0 6.3 11.1 4 4 0 0 0 7 19z';
 const ICON_EMPTY = 'M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2zM9.5 11.5l5 5M14.5 11.5l-5 5';
 
 @Component({
@@ -68,7 +73,7 @@ const ICON_EMPTY = 'M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9
   standalone: true,
   imports: [
     ContextMenuComponent, ConfirmDialogComponent, FocusSelectDirective, ColorPickerComponent, MoveToDialogComponent,
-    CollectionsSectionComponent, SectionSplitterComponent, ProfileSwitcherComponent, SyncIndicatorComponent, RowAddButtonComponent,
+    CollectionsSectionComponent, SectionSplitterComponent, ProfileSwitcherComponent, SyncIndicatorComponent, CloudIndicatorComponent, RowAddButtonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -87,6 +92,7 @@ export class SidebarComponent {
   private readonly settings = inject(SettingsService);
   private readonly updates = inject(UpdateService);
   private readonly collections = inject(CollectionsService);
+  private readonly cloud = inject(CloudService);
   private readonly noteExport = inject(NoteExportService);
   private readonly profiles = inject(ProfilesService);
   private readonly profileTransfer = inject(ProfileTransferService);
@@ -221,6 +227,14 @@ export class SidebarComponent {
       return this.bulkDeleteView(dialog.items);
     }
 
+    if (dialog.kind === 'leaveCloud') {
+      return {
+        title: t('cloud.moveOut.title'),
+        message: t(dialog.transfer ? 'cloud.moveOut.transfer' : 'cloud.moveOut.message'),
+        actions: [{ id: 'confirm', label: t('cloud.moveOut.confirm') }],
+      };
+    }
+
     if (dialog.kind === 'deepFolder') {
       return {
         title: t('sidebar.dialog.deepFolder.title'),
@@ -246,13 +260,18 @@ export class SidebarComponent {
       title: t('sidebar.dialog.deleteFolder.title', { name }),
       message: t('sidebar.dialog.deleteFolder.message', { notes: this.i18n.plural('sidebar.count.notes', node?.noteCount ?? 0) }),
       actions: [
-        { id: 'moveToRoot', label: t('sidebar.dialog.moveNotesToRoot') },
+        // The notes of a cloud folder stay in the cloud
+        { id: 'moveToRoot', label: t(folder?.isCloud ? 'cloud.menu.keepNotes' : 'sidebar.dialog.moveNotesToRoot') },
         { id: 'deleteAll', label: t('sidebar.dialog.deleteEverything'), danger: true },
       ],
     };
   });
 
   // ── Toolbar ────────────────────────────────────────────────────────────────
+
+  protected isFixed(folder: Folder): boolean {
+    return isFixedFolder(folder);
+  }
 
   protected folderLabel(folder: Folder): string {
     return folderDisplayName(folder, this.i18n.t);
@@ -496,11 +515,12 @@ export class SidebarComponent {
 
     items.push({ divider: true });
 
-    // The default folder is always there: no rename, no move, no delete
-    if (!node.folder.isDefault) {
+    // The default folder and the Cloud one are always there: no rename, no move, no delete
+    if (!isFixedFolder(node.folder)) {
       items.push(
         { id: 'rename', label: t('common.rename'), icon: ICON_RENAME, shortcut: 'F2' },
         { id: 'moveTo', label: t('sidebar.menu.moveTo'), icon: ICON_MOVE },
+        ...this.cloudEntries(targets),
         ...this.transferEntries(),
       );
     }
@@ -511,7 +531,7 @@ export class SidebarComponent {
       items.push({ divider: true }, { id: 'empty', label: t('sidebar.menu.emptyFolder'), icon: ICON_EMPTY, danger: true });
     }
 
-    if (!node.folder.isDefault) {
+    if (!isFixedFolder(node.folder)) {
       items.push({ divider: true }, { id: 'delete', label: t('sidebar.menu.deleteFolder'), icon: ICON_DELETE, danger: true });
     }
 
@@ -535,6 +555,7 @@ export class SidebarComponent {
       noteExportMenu(t, this.noteExport.pdfAvailable),
       { divider: true },
       { id: 'moveTo', label: t('sidebar.menu.moveTo'), icon: ICON_MOVE },
+      ...this.cloudEntries(targets),
       ...this.transferEntries(),
       { id: 'color', label: t('sidebar.menu.color'), icon: ICON_COLOR },
       { divider: true },
@@ -550,6 +571,7 @@ export class SidebarComponent {
       selectionExportMenu(t, this.noteExport.pdfAvailable),
       { divider: true },
       { id: 'moveTo', label: t('sidebar.menu.moveItems', { count: targets.length }), icon: ICON_MOVE },
+      ...this.cloudEntries(targets),
       ...this.transferEntries(),
       { id: 'color', label: t('sidebar.menu.color'), icon: ICON_COLOR },
       { divider: true },
@@ -565,14 +587,72 @@ export class SidebarComponent {
     return entry ? [entry] : [];
   }
 
+  /** "Move to the cloud" and "Move out of the cloud": both for a mixed selection, nothing without a Cloud folder. */
+  private cloudEntries(targets: SidebarDragItem[]): ContextMenuEntry[] {
+    const root = this.cloudRoot();
+    const movable = this.movableItems(targets);
+    const entries: ContextMenuEntry[] = [];
+
+    if (root && this.crossings(movable, root.id).length > 0) {
+      entries.push({ id: 'cloudIn', label: this.i18n.t('cloud.menu.moveIn'), icon: ICON_CLOUD });
+    }
+    if (this.crossings(movable, null).length > 0) {
+      entries.push({ id: 'cloudOut', label: this.i18n.t('cloud.menu.moveOut'), icon: ICON_CLOUD });
+    }
+
+    return entries;
+  }
+
+  private cloudRoot(): Folder | null {
+    return this.foldersService.folders().find(folder => folder.isCloudRoot) ?? null;
+  }
+
+  /** The top-level items, without the folders that never move. */
+  private movableItems(items: SidebarDragItem[]): SidebarDragItem[] {
+    return topLevelItems(items, this.foldersService.folders(), this.treeNotes()).filter(item => {
+      const folder = item.kind === 'folder' ? this.foldersService.getById(item.id) : null;
+      return folder === null || !isFixedFolder(folder);
+    });
+  }
+
+  private crossings(items: SidebarDragItem[], target: number | null): SidebarDragItem[] {
+    return cloudCrossings(items, target, this.foldersService.folders(), this.treeNotes());
+  }
+
+  /** Runs a move into `target`, after a confirmation when it takes items out of a connected cloud. */
+  private async moveAcrossCloud(items: SidebarDragItem[], target: number | null, move: () => Promise<void>): Promise<void> {
+    const crossing = this.crossings(this.movableItems(items), target).length > 0;
+    const run = async (): Promise<void> => {
+      await move();
+
+      // A folder that crosses is another one from there on (new identity, with its sub-folders)
+      if (crossing) {
+        await this.foldersService.loadAll();
+        await this.notesService.loadAll();
+      }
+    };
+
+    await this.confirmLeaving(crossing && !isCloudFolder(this.foldersService.folders(), target), false, run);
+  }
+
+  private async confirmLeaving(leaving: boolean, transfer: boolean, run: () => Promise<void>): Promise<void> {
+    if (leaving && this.cloud.connected()) {
+      this.dialog.set({ kind: 'leaveCloud', transfer, run });
+    } else {
+      await run();
+    }
+  }
+
   /** Moves the items (reduced to the top-level ones, the default folder left out) to another profile. */
   private async transferItems(profileId: string, targets: SidebarDragItem[]): Promise<void> {
     const items = topLevelItems(targets, this.foldersService.folders(), this.treeNotes());
     const folderIds = items.filter(item => item.kind === 'folder').map(item => item.id);
     const noteIds = items.filter(item => item.kind === 'note').map(item => item.id);
 
-    this.clearSelection();
-    await this.profileTransfer.transfer(profileId, { noteIds, folderIds, collections: [] });
+    await this.confirmLeaving(this.crossings(this.movableItems(items), null).length > 0, true, async () => {
+      this.clearSelection();
+      await this.profileTransfer.transfer(profileId, { noteIds, folderIds, collections: [] });
+    });
   }
 
   /** Double-click on the empty area of the tree (not on a row): a new note, as from the context menu of that area. */
@@ -635,6 +715,17 @@ export class SidebarComponent {
       case 'moveTo':
         this.moveTargets.set(topLevelItems(targets, this.foldersService.folders(), this.treeNotes()));
         break;
+      case 'cloudIn': {
+        const root = this.cloudRoot();
+
+        if (root) {
+          await this.moveItems(this.crossings(this.movableItems(targets), root.id), root.id);
+        }
+        break;
+      }
+      case 'cloudOut':
+        await this.moveItems(this.crossings(this.movableItems(targets), null), null);
+        break;
       case 'color':
         this.colorPicker.set({ x: menu.x, y: menu.y, targets, value: this.colorOf(targets[0] ?? null) });
         break;
@@ -667,7 +758,7 @@ export class SidebarComponent {
   }
 
   protected onFolderKeydown(event: Event, node: FolderTreeNode, key: 'F2' | 'Delete'): void {
-    if (node.folder.isDefault || this.editingFolderId() !== null) {
+    if (isFixedFolder(node.folder) || this.editingFolderId() !== null) {
       return;
     }
 
@@ -688,10 +779,9 @@ export class SidebarComponent {
     this.dialog.set({ kind: 'deleteFolder', folderId });
   }
 
-  /** Deletion of several items (the default folder is left out): one confirmation for all of them. */
+  /** Deletion of several items (the fixed folders are left out): one confirmation for all of them. */
   private requestDeletion(items: SidebarDragItem[]): void {
-    const deletable = topLevelItems(items, this.foldersService.folders(), this.treeNotes())
-      .filter(item => item.kind === 'note' || !this.foldersService.getById(item.id)?.isDefault);
+    const deletable = this.movableItems(items);
 
     if (deletable.length === 1 && deletable[0]?.kind === 'folder') {
       this.requestFolderDeletion(deletable[0].id);
@@ -787,6 +877,10 @@ export class SidebarComponent {
 
   /** Moves notes and folders into one folder (`null` = root); folders that cannot go there stay in place. */
   private async moveItems(items: SidebarDragItem[], folderId: number | null): Promise<void> {
+    await this.moveAcrossCloud(items, folderId, () => this.applyMove(items, folderId));
+  }
+
+  private async applyMove(items: SidebarDragItem[], folderId: number | null): Promise<void> {
     const folders = this.foldersService.folders();
 
     await this.linkRename.keepLinks(async () => {
@@ -849,6 +943,11 @@ export class SidebarComponent {
     this.dialog.set(null);
 
     if (!dialog || choice === null) {
+      return;
+    }
+
+    if (dialog.kind === 'leaveCloud') {
+      await dialog.run();
       return;
     }
 
@@ -1017,9 +1116,9 @@ export class SidebarComponent {
     }
 
     if (placement.kind === 'into') {
-      await this.dropInto(item, placement.folderId);
+      await this.moveAcrossCloud([item], placement.folderId, () => this.dropInto(item, placement.folderId));
     } else {
-      await this.dropBetween(item, placement);
+      await this.moveAcrossCloud([item], placement.parentId, () => this.dropBetween(item, placement));
     }
   }
 
@@ -1044,9 +1143,10 @@ export class SidebarComponent {
       await this.linkRename.keepLinks(() => this.notesService.place(item.id, parentId, orderedIds));
     } else {
       const siblings = this.folderSiblingIds(parentId);
-      // The default folder stays first: nothing can be placed above it
-      const firstIsDefault = siblings.length > 0 && !!this.foldersService.getById(siblings[0] as number)?.isDefault;
-      const orderedIds = insertSibling(siblings, item.id, anchorId, side, firstIsDefault ? 1 : 0);
+      // The default folder and the Cloud one stay first: nothing can be placed above them
+      const folders = this.foldersService.folders();
+      const pinned = folders.filter(folder => isFixedFolder(folder) && siblings.includes(folder.id)).length;
+      const orderedIds = insertSibling(siblings, item.id, anchorId, side, pinned);
 
       await this.linkRename.keepLinks(() => this.foldersService.place(item.id, parentId, orderedIds));
     }

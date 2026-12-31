@@ -1,5 +1,6 @@
 //! Dossiers de notes (arborescence de la sidebar).
 
+use crate::cloud::cloud_folder_uuid;
 use crate::uuid::Uuid;
 
 /// Longueur maximale d'un nom de dossier, en caractères.
@@ -21,12 +22,21 @@ pub struct Folder {
     pub parent_id: Option<i64>,
     /// Dossier par défaut (`Inbox`) : ni déplaçable ni supprimable.
     pub is_default: bool,
+    /// Dans l'arborescence du dossier Cloud.
+    pub cloud: bool,
     /// Position choisie par l'utilisateur sous son parent, `None` si jamais positionné.
     pub sort_order: Option<i64>,
     /// Couleur `#rrggbb` de la sidebar, `None` sans couleur.
     pub color: Option<String>,
     /// Date de création (format SQLite).
     pub created_at: String,
+}
+
+impl Folder {
+    /// Le dossier Cloud lui-même : ni renommable, ni déplaçable, ni supprimable.
+    pub fn is_cloud_root(&self) -> bool {
+        self.cloud && self.uuid == cloud_folder_uuid()
+    }
 }
 
 text_enum! {

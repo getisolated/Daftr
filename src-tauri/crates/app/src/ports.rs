@@ -2,8 +2,10 @@
 //!
 //! Les implémentations sont synchrones et partagées entre threads (`Send + Sync`).
 
+pub mod cloud;
 pub mod collection_sync;
 mod profiles;
+pub mod secrets;
 pub mod sync;
 pub mod trust;
 
@@ -19,6 +21,8 @@ use domain::settings::{AppSettings, RawSettings};
 use crate::AppResult;
 use crate::collections::CollectionEvent;
 
+pub use cloud::CloudStore;
+pub use secrets::SecretStore;
 pub use sync::{SyncEvents, SyncProfiles, SyncStore};
 pub use trust::TrustStore;
 

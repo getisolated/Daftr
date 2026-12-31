@@ -32,6 +32,7 @@ pub fn folder(id: i64, parent_id: Option<i64>, is_default: bool) -> Folder {
         name: format!("folder {id}"),
         parent_id,
         is_default,
+        cloud: false,
         sort_order: None,
         color: None,
         created_at: String::new(),

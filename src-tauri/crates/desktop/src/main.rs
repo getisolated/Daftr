@@ -4,6 +4,7 @@
 // Pas de console derrière la fenêtre en release
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod cloud;
 mod commands;
 mod data_dir;
 mod events;

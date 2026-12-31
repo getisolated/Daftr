@@ -160,6 +160,17 @@ Firewall:
   sudo firewall-cmd --reload
   ```
 
+## Cloud sync
+
+To find notes on another network, or on a computer that was off when you wrote them, a profile can also sync through **a server of your own**. Daftr provides none: any server that follows the [contract](docs/sync/contrat-cloud.md) (in French) works. Without one, nothing goes through the Internet.
+
+- **Turn it on** in **Settings → Cloud** with the address and the access token of your server. Keep the **recovery key** shown then: without any linked device, it is the only way back to the notes.
+- **The Cloud folder** appears in the sidebar: what it holds is synced, the rest stays local. Right-click a note or a folder → **Move to the cloud** or **Move out of the cloud**.
+- **Another device** joins with **Link a device**, by a link to paste (valid 10 minutes, used once). Both screens show the same 6-digit code: allow the device only if they match. A device that already receives the profile over the local network can be given access from there, after a confirmation.
+- **Encryption** — titles, texts, tags and folder names are encrypted before they leave; the server only sees sizes, dates and how many items there are. The keys are kept in the credential store of the system, or in a `secrets` folder readable by your user only when there is none.
+
+Folder collections are not synced through the cloud yet.
+
 ## Connect an AI (MCP)
 
 1. Open **Settings → AI (MCP)** and turn on **MCP Server**. Daftr generates an access token and starts the server on `http://127.0.0.1:38427/mcp` (the port can be changed there; the status line tells if it is already taken).
@@ -246,6 +257,11 @@ src-tauri/                   # Rust workspace
     adapter-password/        # Master passwords of the profiles: salted Argon2id hashes
     adapter-mcp/             # Local MCP server (rmcp, Streamable HTTP on 127.0.0.1, bearer token): the AI tools on notes
     adapter-print/           # PDF export: a hidden window prints the page natively (WKWebView / WebView2), the only `unsafe` code
+    adapter-secrets/         # Cloud secrets: system vault (Windows, macOS, Linux, Android), restricted files as a fallback
+    adapter-cloud/           # Cloud sync: end-to-end encryption and HTTP client (not wired to the app yet)
+    cloud-protocol/          # Cloud server contract (docs/sync/contrat-cloud.md): identifiers, messages, framing
+    cloud-test-server/       # In-memory cloud server for tests, never shipped
+    cloud-conformance/       # Conformance suite, runs against any cloud server
     presentation/            # DTOs exported to TypeScript (ts-rs), IPC errors, event names
     desktop/                 # Tauri shell: IPC commands, main + overlay windows, tray, global shortcut, autostart, updater
       tauri.conf.json        # Bundle, updater endpoint and public key, NSIS hook (removes the Everything Note versions)

@@ -103,6 +103,12 @@ pub trait SyncDoc: sealed::Inner {
         has_missing_updates(self.inner())
     }
 
+    /// Les deux documents ont vu les mêmes écritures et les mêmes suppressions : aucun n'a rien
+    /// à apprendre à l'autre.
+    fn same_state(&self, other: &dyn sealed::Inner) -> bool {
+        self.inner().transact().snapshot() == other.inner().transact().snapshot()
+    }
+
     /// Horloge de cet appareil dans le document : elle n'avance qu'avec ses propres écritures.
     /// Une update reçue qui la fait avancer trahit une base revenue en arrière (sauvegarde
     /// restaurée) : ses prochaines écritures réutiliseraient des horloges déjà employées.

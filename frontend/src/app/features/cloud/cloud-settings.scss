@@ -1,0 +1,46 @@
+// What the cloud settings add to the panel of the sync settings (sync-panel.scss)
+.form { margin-top: 10px; }
+.actions { margin-top: 10px; }
+.btn.selected { border-color: var(--daftr-accent); color: var(--daftr-text-strong); }
+
+.input {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  color: var(--daftr-text-soft);
+}
+
+.mono { font-family: var(--daftr-font-mono); }
+
+.code {
+  margin: 8px 0;
+  color: var(--daftr-text-strong);
+  font-family: var(--daftr-font-mono);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  user-select: text;
+}
+
+.subtitle {
+  margin: 16px 0 4px;
+  color: var(--daftr-text-strong);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.device {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--daftr-border-subtle);
+
+  &:last-of-type { border-bottom: none; }
+}
+
+.text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.name { color: var(--daftr-text-strong); }
+.name + .meta { margin-left: 6px; }
+.meta { color: var(--daftr-text-dimmed); font-size: 11px; }

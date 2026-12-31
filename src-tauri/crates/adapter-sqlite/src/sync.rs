@@ -8,6 +8,7 @@
 //! ([`SqliteStore::with_device`]).
 
 mod blobs;
+mod cloud;
 mod local;
 mod peek;
 mod peers;
@@ -20,8 +21,9 @@ mod state;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use cloud::{CLOUD_TABLES, tree};
 pub(crate) use local::{FolderRemovalRequest, LocalWrites};
-pub use peek::{StoredSync, read_has_shares, read_stored_sync};
+pub use peek::{StoredSync, read_has_cloud, read_has_shares, read_stored_sync};
 pub(crate) use purge::purge_deleted;
 
 use std::sync::Arc;

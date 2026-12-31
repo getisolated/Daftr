@@ -54,3 +54,13 @@ pub const SYNC_COLLECTION_STATE: &str = "sync:collection-state";
 pub const SYNC_COLLECTION_CONFLICTS: &str = "sync:collection-conflicts";
 /// Mode appairage : nouveau code ou fin (charge utile : `PairingStateDto`).
 pub const SYNC_PAIRING: &str = "sync:pairing";
+/// Le cloud du profil actif a changé (état, serveur, demandes) : relire `cloud_state`.
+pub const CLOUD_CHANGED: &str = "cloud:changed";
+/// Étape de « Lier un appareil » au cloud (charge utile : `CloudLinkDto`).
+pub const CLOUD_LINK: &str = "cloud:link";
+/// Étape de « Rejoindre un cloud existant » (charge utile : `CloudJoinDto`).
+pub const CLOUD_JOIN: &str = "cloud:join";
+/// Accès au cloud reçu d'un appareil du réseau local (charge utile : `CloudAdoptedDto`).
+pub const CLOUD_ADOPTED: &str = "cloud:adopted";
+/// Notes sorties du cloud sur un autre appareil, retirées d'ici (charge utile : leurs uuid).
+pub const CLOUD_NOTES_LEFT: &str = "cloud:notes-left";

@@ -33,7 +33,7 @@ describe('filterSettings', () => {
 describe('groupByCategory', () => {
   it('groups by category in declaration order', () => {
     const sections = groupByCategory(SETTING_DEFINITIONS, en);
-    expect(sections.map(s => s.category)).toEqual(['General', 'Appearance', 'Editor', 'Formatting Bar', 'Collections', 'Global Shortcut', 'Quick Note Overlay', 'AI (MCP)', 'Sync', 'Keyboard Shortcuts']);
+    expect(sections.map(s => s.category)).toEqual(['General', 'Appearance', 'Editor', 'Formatting Bar', 'Collections', 'Global Shortcut', 'Quick Note Overlay', 'AI (MCP)', 'Sync', 'Cloud', 'Keyboard Shortcuts']);
     expect(sections[6]?.settings.map(d => d.key)).toEqual(['overlayWidth', 'overlayHeight', 'enterToSend']);
     expect(sections[8]?.settings.map(d => d.key)).toEqual(['syncStatus', 'syncDeviceName', 'syncPaused', 'syncScreen', 'receivedCollectionsFolder', 'syncPort']);
   });

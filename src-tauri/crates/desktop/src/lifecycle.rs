@@ -3,9 +3,9 @@
 use tauri::{AppHandle, RunEvent};
 
 use crate::state::desktop;
+use crate::{cloud, sync, updater};
 #[cfg(target_os = "macos")]
 use crate::{open_args, windows::main_window};
-use crate::{sync, updater};
 
 /// Quitte pour de bon (menu du tray, menu d'application de macOS).
 pub fn quit(app: &AppHandle) {
@@ -23,6 +23,7 @@ pub fn on_run_event(app: &AppHandle, event: RunEvent) {
         } => api.prevent_exit(),
         RunEvent::Exit => {
             sync::shutdown(app);
+            cloud::shutdown(app);
             updater::install_on_exit(app);
         }
         // Clic sur l'icône du Dock : la fenêtre cachée revient

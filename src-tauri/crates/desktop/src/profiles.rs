@@ -20,7 +20,7 @@ use tauri::AppHandle;
 
 use crate::events::{WindowSink, emit_except};
 use crate::state::desktop;
-use crate::sync;
+use crate::{cloud, sync};
 
 /// Les données ouvertes d'un profil et sa base.
 pub struct OpenedProfile {
@@ -83,6 +83,7 @@ pub fn delete_profile(
 ) -> AppResult<()> {
     delete_profile_data(app, sender, id, password)?;
     sync::on_profile_deleted(app, id.clone());
+    cloud::on_profile_deleted(app, id.clone());
     Ok(())
 }
 

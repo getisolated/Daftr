@@ -5,7 +5,6 @@
 mod devices_json;
 mod inbox_json;
 mod index_json;
-mod permissions;
 #[cfg(test)]
 mod tests;
 
@@ -19,6 +18,7 @@ use app::{AppError, AppResult};
 use domain::profile::ProfileId;
 use domain::sync::{DeviceKey, DeviceKind, SpaceId};
 use domain::uuid::Uuid;
+use platform::private_file;
 use platform::sync::lock;
 
 use crate::profile_directories::write_atomically;
@@ -103,7 +103,7 @@ impl TrustStore for TrustFiles {
         let path = self.path(DEVICE_KEY_FILE);
         let temporary = temporary_path(&path);
 
-        permissions::write_private(&temporary, secret.as_bytes()).map_err(AppError::file_system)?;
+        private_file::write(&temporary, secret.as_bytes()).map_err(AppError::file_system)?;
         std::fs::rename(&temporary, &path).map_err(AppError::file_system)
     }
 

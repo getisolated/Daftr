@@ -12,10 +12,12 @@ use app::sync::note_doc::{self, NoteDoc, NoteEdit};
 use app::sync::space_doc::{self, FolderRemoval, SpaceDoc};
 use app::sync::text_merge;
 use app::{AppError, AppResult};
+use domain::cloud::cloud_space;
 use domain::note::{NoteChanges, extract_title};
 use domain::sync::{DeviceKey, SpaceId};
 use rusqlite::Connection;
 
+use super::cloud::tree::{self, Side};
 use super::rows::{self, NoteRow};
 use super::{blobs, state};
 use crate::storage;
@@ -23,7 +25,9 @@ use crate::storage;
 /// Contexte d'écriture d'un profil synchronisé.
 struct Synced {
     client: DeviceKey,
-    space: SpaceId,
+    /// `None` pour un profil cloud qui n'est pas partagé sur le réseau local : seules ses
+    /// notes cloud ont un document.
+    space: Option<SpaceId>,
 }
 
 /// Les écritures locales d'une transaction : blobs tenus à jour si le profil est synchronisé.
@@ -43,13 +47,14 @@ impl LocalWrites {
         new_session: bool,
     ) -> AppResult<Self> {
         let sync = state::load(connection).map_err(storage)?;
-        let synced = match (sync.space_id, device) {
-            (None, _) => None,
-            (Some(space), Some(device)) => Some(Synced {
+        let tracked = sync.space_id.is_some() || tree::exists(connection).map_err(storage)?;
+        let synced = match (tracked, device) {
+            (false, _) => None,
+            (true, Some(device)) => Some(Synced {
                 client: state::client_key(device, generation(connection, &sync, new_session)?),
-                space,
+                space: sync.space_id,
             }),
-            (Some(_), None) => {
+            (true, None) => {
                 return Err(AppError::storage(
                     "synchronized profile opened without device key",
                 ));
@@ -110,6 +115,11 @@ impl LocalWrites {
             let Some(note) = rows::note(connection, id).map_err(storage)? else {
                 continue;
             };
+            let folder = note.fields.folder;
+            let local_only = synced.space.is_none() && note.blob.is_none();
+            if local_only && tree::side(connection, folder).map_err(storage)? != Side::Cloud {
+                continue;
+            }
             if let Some(blob) = note_blob(&synced.client, &note)? {
                 blobs::write_note(connection, id, &blob).map_err(storage)?;
                 self.wrote.set(true);
@@ -118,20 +128,28 @@ impl LocalWrites {
         Ok(())
     }
 
-    /// Reporte les dossiers écrits (créés, renommés, déplacés, colorés) dans l'espace.
+    /// Reporte les dossiers écrits (créés, renommés, déplacés, colorés) dans l'espace ou dans
+    /// l'arborescence Cloud.
     pub(crate) fn folders_written(&self, connection: &Connection, ids: &[i64]) -> AppResult<()> {
         let Some(synced) = &self.synced else {
             return Ok(());
         };
-        let space = blobs::space_doc(connection, &synced.client)?;
-        let mut changed = false;
-
-        for &id in ids {
-            if let Some(row) = rows::folder(connection, id).map_err(storage)? {
-                changed |= space_doc::put_folder(&space, row.folder.uuid, &row.folder.fields);
+        let rows = ids
+            .iter()
+            .filter_map(|&id| rows::folder(connection, id).transpose())
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(storage)?;
+        for cloud in [false, true] {
+            let Some((tree, _)) = synced.tree(connection, cloud)? else {
+                continue;
+            };
+            let mut changed = false;
+            for row in rows.iter().filter(|row| row.cloud == cloud) {
+                changed |= space_doc::put_folder(&tree, row.folder.uuid, &row.folder.fields);
             }
+            self.write_tree_if(connection, &tree, cloud, changed)?;
         }
-        self.write_space_if(connection, &space, changed)
+        Ok(())
     }
 
     /// Reporte la suppression (ou le vidage, `emptied`) d'un dossier en tombstones dans
@@ -144,29 +162,52 @@ impl LocalWrites {
         let Some(synced) = &self.synced else {
             return Ok(());
         };
-        let space = blobs::space_doc(connection, &synced.client)?;
+        let cloud = tree::side(connection, Some(removal.uuid)).map_err(storage)? == Side::Cloud;
+        let Some((tree, space)) = synced.tree(connection, cloud)? else {
+            return Ok(());
+        };
         let remove = if removal.emptied {
             space_doc::empty_folder
         } else {
             space_doc::delete_folder
         };
-        let removed: Option<FolderRemoval> =
-            remove(&space, &synced.space, removal.uuid, removal.now);
+        let removed: Option<FolderRemoval> = remove(&tree, &space, removal.uuid, removal.now);
 
-        self.write_space_if(connection, &space, removed.is_some())
+        self.write_tree_if(connection, &tree, cloud, removed.is_some())
     }
 
-    fn write_space_if(
+    fn write_tree_if(
         &self,
         connection: &Connection,
-        space: &SpaceDoc,
+        tree: &SpaceDoc,
+        cloud: bool,
         changed: bool,
     ) -> AppResult<()> {
         if changed {
-            blobs::write_space(connection, &space.encode()).map_err(storage)?;
+            let write = if cloud {
+                blobs::write_cloud
+            } else {
+                blobs::write_space
+            };
+            write(connection, &tree.encode()).map_err(storage)?;
             self.wrote.set(true);
         }
         Ok(())
+    }
+}
+
+impl Synced {
+    /// Le document des dossiers locaux ou celui de l'arborescence Cloud, avec son espace ;
+    /// `None` si le profil n'a pas ce document.
+    fn tree(&self, connection: &Connection, cloud: bool) -> AppResult<Option<(SpaceDoc, SpaceId)>> {
+        if cloud {
+            let tree = tree::load(connection, &self.client)?;
+            return Ok(tree.map(|tree| (tree, cloud_space())));
+        }
+        let Some(space) = self.space else {
+            return Ok(None);
+        };
+        Ok(Some((blobs::space_doc(connection, &self.client)?, space)))
     }
 }
 

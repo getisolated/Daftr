@@ -13,7 +13,7 @@ mod rows;
 mod schema;
 mod sync;
 
-pub use sync::{ChangeListener, StoredSync, read_has_shares, read_stored_sync};
+pub use sync::{ChangeListener, StoredSync, read_has_cloud, read_has_shares, read_stored_sync};
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -51,7 +51,7 @@ impl SqliteStore {
     }
 
     fn prepare(mut connection: Connection, path: Option<&Path>) -> AppResult<Self> {
-        schema::configure(&connection).map_err(AppError::storage)?;
+        schema::configure(&mut connection).map_err(AppError::storage)?;
         schema::migrate(&mut connection, path)?;
         sync::purge_deleted(&connection).map_err(AppError::storage)?;
         Ok(Self {

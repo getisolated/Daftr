@@ -32,6 +32,8 @@ function mapFolderRow(row: FolderDto): Folder {
     parentId: row.parent_id,
     createdAt: row.created_at,
     isDefault: row.is_default === 1,
+    isCloud: row.is_cloud === 1,
+    isCloudRoot: row.is_cloud_root === 1,
     sortOrder: row.sort_order,
     color: row.color,
   };

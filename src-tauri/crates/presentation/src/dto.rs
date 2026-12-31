@@ -4,6 +4,7 @@
 //! Les lignes de la base gardent leurs noms de colonnes (snake_case), comme à l'époque
 //! d'Electron ; le reste est en camelCase.
 
+mod cloud;
 mod collection;
 mod collection_sync;
 mod folder;
@@ -14,6 +15,10 @@ mod settings;
 mod sync;
 mod update;
 
+pub use cloud::{
+    CloudAdoptedDto, CloudDeviceDto, CloudJoinDto, CloudLinkDto, CloudOverviewDto, CloudRequestDto,
+    CloudStatusDto, CloudStatusKind,
+};
 pub use collection::{
     CollectionDto, CollectionEventDto, CollectionFileRefDto, CollectionGraphDto, CollectionNodeDto,
     FileMatchDto, GraphLinkDto, GraphNodeDto,

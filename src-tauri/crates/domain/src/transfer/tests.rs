@@ -11,6 +11,7 @@ fn folder(id: i64, parent_id: Option<i64>) -> Folder {
         name: format!("folder {id}"),
         parent_id,
         is_default: false,
+        cloud: false,
         sort_order: Some(id),
         color: (id == 2).then(|| "#112233".to_owned()),
         created_at: format!("2024-01-0{id} 10:00:00"),
