@@ -5,12 +5,13 @@ mod answer;
 use std::time::Duration;
 
 use cloud_protocol::messages::{
-    Access, Devices, Empty, Info, Keyring, Links, NewDevice, NewLink, NewVault, PushManifest,
-    PushResults, RevokeLinks, VaultCreated, Vaults,
+    Access, Devices, Empty, Info, Keyring, Links, NewDevice, NewLink, NewPairing, NewVault,
+    PairingAnswer, PairingRequest, PairingStatus, PushManifest, PushResults, RevokeLinks,
+    VaultCreated, Vaults,
 };
 use cloud_protocol::{
-    AccessToken, DATA_FIELD, DeviceId, Frame, MANIFEST_FIELD, PROTOCOL_VERSION, SERVICE_NAME,
-    ServerAddress, VaultId,
+    AccessToken, DATA_FIELD, DeviceId, Frame, MANIFEST_FIELD, PROTOCOL_VERSION, PairingId,
+    SERVICE_NAME, ServerAddress, VaultId,
 };
 use reqwest::RequestBuilder;
 use reqwest::multipart::{Form, Part};
@@ -180,6 +181,34 @@ impl CloudClient {
     pub async fn revoke_links(&self, vault: VaultId, request: &RevokeLinks) -> Result<()> {
         let path = format!("/vaults/{vault}/links/revoke");
         self.post(&path, request).await.map(done)
+    }
+
+    /// Ouvre une liaison, avant d'afficher son QR code.
+    pub async fn add_pairing(&self, pairing: &NewPairing) -> Result<()> {
+        self.post("/pairings", pairing).await.map(done)
+    }
+
+    /// Étape d'une liaison, avec la demande ou la réponse selon le jeton.
+    pub async fn pairing(&self, id: PairingId) -> Result<PairingStatus> {
+        self.get_json(&format!("/pairings/{id}")).await
+    }
+
+    /// Nouvel appareil : demande la liaison. Rejouable avec la même demande.
+    pub async fn request_pairing(&self, id: PairingId, request: &PairingRequest) -> Result<()> {
+        let path = format!("/pairings/{id}/request");
+        self.post(&path, request).await.map(done)
+    }
+
+    /// Propriétaire : autorise ou refuse l'appareil.
+    pub async fn answer_pairing(&self, id: PairingId, answer: &PairingAnswer) -> Result<()> {
+        let path = format!("/pairings/{id}/answer");
+        self.post(&path, answer).await.map(done)
+    }
+
+    /// Nouvel appareil : efface la liaison, une fois la réponse enregistrée.
+    pub async fn finish_pairing(&self, id: PairingId) -> Result<()> {
+        let path = format!("/pairings/{id}/finish");
+        self.post(&path, &Empty {}).await.map(done)
     }
 
     async fn get(&self, path: &str, max_bytes: usize) -> Result<Answer> {

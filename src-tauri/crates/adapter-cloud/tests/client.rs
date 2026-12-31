@@ -5,16 +5,21 @@
 
 use std::time::Duration;
 
-use adapter_cloud::crypto::{Content, Holder, LinkSecret, ObjectName, RecoveryKey, VaultKeys};
-use adapter_cloud::protocol::messages::{
-    LinkKeyring, NewLink, NewVault, PushItem, PushManifest, PushStatus, RevokeLinks, Right,
+use adapter_cloud::crypto::{
+    Content, Holder, LinkSecret, ObjectName, PairingCandidate, PairingConfig, PairingRequester,
+    PairingSecret, RecoveryKey, VaultKeys,
 };
-use adapter_cloud::protocol::{ErrorCode, ObjectId, ServerAddress};
+use adapter_cloud::protocol::messages::{
+    LinkKeyring, NewDevice, NewLink, NewPairing, NewVault, PairingAnswer, PairingRequest, PushItem,
+    PushManifest, PushStatus, RevokeLinks, Right,
+};
+use adapter_cloud::protocol::{AccessToken, DeviceId, ErrorCode, ObjectId, ServerAddress};
 use adapter_cloud::{CloudClient, CryptoError, Error};
 use axum::Router;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use cloud_test_server::{Config, TestServer};
+use domain::sync::DeviceName;
 use tokio::net::TcpListener;
 
 const SECRET_TITLE: &str = "Journal intime de l'été";
@@ -242,6 +247,76 @@ async fn a_restored_server_is_noticed_before_any_overwrite() {
     let page = host.client.changes(host.keys.vault(), 2).await.unwrap();
     assert_ne!(page.changes.epoch, host.epoch);
     assert_eq!(page.changes.next, 1);
+}
+
+#[tokio::test]
+async fn a_paired_phone_reads_the_vault_with_its_own_token() {
+    let host = Host::start().await;
+    let id = host.keys.object_id(ObjectName::Index).unwrap();
+    push(&host.client, &host.keys, &host.epoch, id, 0, "note")
+        .await
+        .unwrap();
+
+    let shown = PairingSecret::generate().unwrap();
+    let new = NewPairing {
+        id: shown.id(),
+        token_hash: shown.token().unwrap().hash(),
+        ttl: 60,
+    };
+    host.client.add_pairing(&new).await.unwrap();
+
+    let uri = shown.to_uri(host.client.server());
+    let (server, scanned) = PairingSecret::parse_uri(&uri).unwrap();
+    let guest = CloudClient::new(server, Some(scanned.token().unwrap())).unwrap();
+    let phone = PairingRequester::new(scanned).unwrap();
+    let request = phone.request(&DeviceName::parse("Pixel 8").unwrap());
+    let request = PairingRequest {
+        request: request.unwrap(),
+    };
+    guest.request_pairing(shown.id(), &request).await.unwrap();
+
+    let seen = host.client.pairing(shown.id()).await.unwrap();
+    let candidate = shown.open_request(&seen.request.unwrap()).unwrap();
+    assert_eq!(candidate.code().unwrap(), phone.code().unwrap());
+    let token = accept(&host, &shown, &candidate).await;
+
+    let answer = guest.pairing(shown.id()).await.unwrap().answer.unwrap();
+    let config = phone.open_answer(&answer).unwrap();
+    guest.finish_pairing(shown.id()).await.unwrap();
+    assert_eq!(config.token, token);
+    let linked = host.client.with_token(config.token);
+    let vault = config.recovery.profile_vault().unwrap();
+    assert_eq!(linked.changes(vault, 0).await.unwrap().objects().count(), 1);
+    assert!(!host.server.received(b"Pixel 8"));
+}
+
+/// Le propriétaire crée le jeton de l'appareil et lui envoie la configuration.
+async fn accept(host: &Host, shown: &PairingSecret, candidate: &PairingCandidate) -> AccessToken {
+    let token = AccessToken::from_bytes(&[42; 32]);
+    let id = DeviceId::from_bytes([7; 16]);
+    let device = NewDevice {
+        id,
+        token_hash: token.hash(),
+        label: host
+            .recovery
+            .seal_device_name(id, candidate.name().as_str())
+            .unwrap(),
+    };
+    host.client.add_device(&device).await.unwrap();
+    let config = PairingConfig {
+        token: token.clone(),
+        recovery: host.recovery.clone(),
+        profile: None,
+    };
+    let answer = PairingAnswer {
+        accept: true,
+        answer: Some(candidate.seal_answer(&config).unwrap()),
+    };
+    host.client
+        .answer_pairing(shown.id(), &answer)
+        .await
+        .unwrap();
+    token
 }
 
 /// Un serveur qui répond toujours la même chose.

@@ -45,7 +45,7 @@ impl LinkSecret {
     /// Jeton d'accès. Le serveur ne peut pas en déduire le secret.
     pub fn token(&self) -> Result<AccessToken, CryptoError> {
         let bytes = derive(
-            &self.secret,
+            self.secret.as_slice(),
             self.id.as_bytes(),
             "daftr-cloud/v1/link/token",
         )?;
@@ -55,7 +55,7 @@ impl LinkSecret {
     /// Clé du trousseau déposé pour ce lien.
     pub fn wrapping_key(&self) -> Result<WrappingKey, CryptoError> {
         derive(
-            &self.secret,
+            self.secret.as_slice(),
             self.id.as_bytes(),
             "daftr-cloud/v1/link/keyring",
         )

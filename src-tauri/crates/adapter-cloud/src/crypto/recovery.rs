@@ -81,13 +81,13 @@ impl RecoveryKey {
 
     /// Identifiant du coffre du profil : une saisie de la clé suffit à le retrouver.
     pub fn profile_vault(&self) -> Result<VaultId, CryptoError> {
-        let bytes = derive(&self.0, b"", "daftr-cloud/v1/profile-vault")?;
+        let bytes = derive(self.0.as_slice(), b"", "daftr-cloud/v1/profile-vault")?;
         Ok(VaultId::from_bytes(*bytes))
     }
 
     /// Clé des trousseaux du propriétaire, pour tous les coffres du profil.
     pub fn wrapping_key(&self) -> Result<WrappingKey, CryptoError> {
-        derive(&self.0, b"", "daftr-cloud/v1/owner-keyring").map(WrappingKey)
+        derive(self.0.as_slice(), b"", "daftr-cloud/v1/owner-keyring").map(WrappingKey)
     }
 
     /// Chiffre le nom d'un appareil.
@@ -108,7 +108,7 @@ impl RecoveryKey {
     }
 
     fn device_name_key(&self) -> Result<WrappingKey, CryptoError> {
-        derive(&self.0, b"", "daftr-cloud/v1/device-names").map(WrappingKey)
+        derive(self.0.as_slice(), b"", "daftr-cloud/v1/device-names").map(WrappingKey)
     }
 }
 

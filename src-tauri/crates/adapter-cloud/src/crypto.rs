@@ -7,6 +7,7 @@
 mod keyring;
 mod link;
 mod object;
+mod pairing;
 mod recovery;
 mod seal;
 #[cfg(test)]
@@ -15,6 +16,9 @@ mod tests;
 pub use keyring::{Holder, VaultKeys};
 pub use link::LinkSecret;
 pub use object::{Content, ObjectName, Opened};
+pub use pairing::{
+    PairingCandidate, PairingCode, PairingConfig, PairingRequester, PairingSecret, PairingUriError,
+};
 pub use recovery::RecoveryKey;
 pub use seal::WrappingKey;
 
@@ -39,7 +43,7 @@ fn random_key() -> Result<Key, CryptoError> {
 
 /// Dérive `N` octets de `secret` pour un usage donné.
 fn derive<const N: usize>(
-    secret: &[u8; 32],
+    secret: &[u8],
     salt: &[u8],
     usage: &str,
 ) -> Result<Zeroizing<[u8; N]>, CryptoError> {

@@ -113,8 +113,7 @@ Entrée de la barre latérale, visible dès que le cloud est configuré ou qu'un
 cloud-protocol    : contrat — identifiants, messages, cadrage. Sans réseau ni chiffrement   (fait)
 adapter-cloud     : chiffrement et client HTTP (fait), moteur (lot 3). Aucune dépendance à Tauri
 adapter-secrets   : impl SecretStore — coffre du système, repli sur fichier                 (fait)
-app::cloud        : décisions pures (lots, conflits, états) + ports CloudStore, CloudTransport
-app::ports        : port SecretStore                                                        (fait)
+app::ports        : ports SecretStore (fait) et CloudStore
 adapter-sqlite    : impl CloudStore
 desktop/mobile    : cycle de vie, commandes, événements
 frontend          : réglages, dossier Cloud, Partages, présence, coédition
@@ -131,10 +130,17 @@ cloud-conformance : suite de conformité, sur n'importe quel serveur            
 
 ### 4.1 Données locales ajoutées (base du profil)
 
-- `cloud_vaults` : identifiant, type, `epoch`, curseur de réception, dernier `seq` local envoyé, état.
-- `cloud_objects` : coffre, objet, dernier `rev` et dernier compteur d'écritures connus (§6), empreinte de la version échangée.
-- L'index est lui aussi un document CRDT : deux appareils peuvent créer un lien en même temps.
-- Nouveau document CRDT `cloud` : arborescence du dossier Cloud. Il est distinct de `space`, pour ne pas envoyer les noms des dossiers locaux au serveur.
+- `cloud_vaults` : identifiant, `epoch`, curseur de réception.
+- `cloud_objects` : objet, dernier `rev` et dernier compteur d'écritures connus (§6), dernier `seq` local envoyé, présent ou sorti du cloud. Le `seq` est suivi par objet : un objet refusé n'empêche pas les autres d'avancer.
+- `folders.cloud` : le dossier appartient à l'arborescence Cloud.
+- Document CRDT `cloud` : arborescence du dossier Cloud, au même format que `space`. Il en est distinct, pour ne pas envoyer les noms des dossiers locaux au serveur.
+- L'index sera lui aussi un document CRDT : deux appareils peuvent créer un lien en même temps. Il arrive avec les collections (lot 5), rien ne l'utilise avant.
+
+**Note cloud** : note dont le dossier appartient à l'arborescence Cloud.
+
+- Dossier inconnu : l'arborescence n'est pas encore arrivée. La note n'est ni envoyée, ni sortie du cloud.
+- Dossier supprimé ailleurs : la note revient à la racine de Cloud, pas dans les notes locales.
+- Un dossier qui entre dans Cloud ou en sort change d'identifiant, avec ses sous-dossiers : il est supprimé d'une arborescence et créé dans l'autre.
 
 Une note a **un seul document CRDT**, transporté par le LAN et par le cloud. La recevoir deux fois ne change rien.
 
@@ -252,6 +258,7 @@ sequenceDiagram
     P-->>T: QR code (adresse, i, k)
     T->>S: clé publique et nom, chiffrés avec k
     S->>P: demande reçue
+    Note over T,P: même code à 6 chiffres sur les deux écrans
     P->>P: « Pixel 8 veut accéder au cloud du profil Perso »
     P->>S: configuration chiffrée pour ce téléphone
     S->>T: configuration, puis effacement
@@ -259,6 +266,7 @@ sequenceDiagram
 
 - « Lier un téléphone » demande le mot de passe maître si le profil en a un.
 - Le QR change toutes les 30 s, et reste accepté 30 s de plus. Il ne contient **ni jeton ni clé de récupération**.
+- **Code à comparer** : les deux écrans affichent les mêmes 6 chiffres, tirés de `k` et de la clé publique du téléphone. Un code différent, ou une demande alors que le téléphone n'affiche rien, veut dire qu'un autre appareil a scanné le QR code : il faut refuser.
 - L'utilisateur autorise ou refuse sur le PC. Le téléphone affiche « Confirmez sur votre PC », puis gère les cas refusé, expiré et hors ligne.
 - La configuration est chiffrée avec une clé issue d'un échange X25519 et de `k`. Le serveur ne peut donc ni la lire ni se substituer au téléphone.
 - Le téléphone s'authentifie avec un jeton dérivé de `k` : connaître `i` ne suffit pas.
@@ -286,10 +294,14 @@ daftr://cloud/invite?v=1&t=<note|collection>&s=<adresse>&i=<identifiant>&k=<secr
 ### 8.1 Notes
 
 1. Recevoir `changes` depuis le curseur, déchiffrer, appliquer par lots avec le `apply_remote` existant.
-2. Envoyer les documents dont le `seq` local dépasse le dernier envoyé.
+2. Envoyer les documents dont le `seq` local dépasse le dernier envoyé. Un document reçu qui n'apprend rien au serveur n'est pas renvoyé.
 3. En cas de conflit : recevoir, fusionner (CRDT), renvoyer.
 
-Une suppression de note est une information du CRDT. Un objet « supprimé » du coffre (§5.1) signifie « sortie du cloud », ce qui est différent.
+Une suppression de note est une information du CRDT. Un objet « supprimé » du coffre (§5.1) signifie « sortie du cloud », ce qui est différent. À sa réception :
+
+- la note est déjà locale (le LAN l'a dit) : rien à faire ;
+- tout était envoyé : la note disparaît de l'appareil, sans suppression CRDT, pour ne pas la supprimer ailleurs par le LAN ;
+- des modifications n'étaient pas envoyées : elle est gardée comme nouvelle note locale.
 
 ### 8.2 Collections
 
@@ -341,7 +353,7 @@ L'appareil qui passe un élément en cloud prévient les autres par la session L
 
 ### 8.6 Désactivation
 
-Désactiver le cloud d'un profil rend tout local sur l'appareil. Effacer les données du serveur est une option séparée, avec confirmation.
+Désactiver le cloud d'un profil rend tout local sur l'appareil : le dossier Cloud et ses notes restent, sans être envoyés. Rien n'est déplacé, sinon le LAN dirait aux autres appareils de sortir ces notes du cloud. Effacer les données du serveur est une option séparée, avec confirmation.
 
 ## 9. Présence et coédition
 
@@ -427,8 +439,11 @@ Une seule branche et une seule PR pour la fonctionnalité, avec des commits par 
 | 23 | Lien copié toujours en `https://`, page de partage obligatoire dans le contrat ; `daftr://` conservé | cliquable partout, utilisable sans Daftr installé | copier un lien `daftr://`, page facultative | Retenue |
 | 24 | Confirmer avant de donner la configuration cloud à un appareil LAN | il peut appartenir à quelqu'un d'autre | transmission automatique | Retenue |
 | 25 | Sur mobile, modifications de collections non envoyées : envoyées avant un retrait, gardées en stockage interne avec la carte SD | ne perdre aucune modification | — | Retenue |
+| 26 | Même code à 6 chiffres sur les deux écrans pendant une liaison | repérer un autre appareil qui a scanné le QR code en premier | nom de l'appareil seul | Retenue |
+| 27 | Le dossier d'une note dit si elle est cloud | une seule source de vérité, déjà fusionnée par le LAN | liste séparée des notes cloud | Retenue |
+| 28 | Un profil cloud n'a pas besoin d'un espace LAN | rejoindre un espace plus tard reste possible | créer un espace à l'activation du cloud | Retenue |
 
-Toutes datent du 2026-12-30.
+Les décisions 1 à 25 datent du 2026-12-30, les suivantes du 2026-12-31.
 
 ## 14. À vérifier
 
@@ -465,4 +480,4 @@ Défauts trouvés à la relecture des §5 et §6. Aucune décision du §13 n'est
 | 11 | Le nom des appareils arrivait en clair | nom chiffré |
 | 12 | Clé du coffre du profil dérivée, les autres aléatoires : deux mécanismes | toutes aléatoires, un seul trousseau |
 
-**À trancher au lot 3** : afficher un même code court sur le téléphone et sur le PC pendant la liaison. Le n° 9 bloque deux demandes concurrentes, mais pas quelqu'un qui scanne la photo **avant** que le vrai téléphone ne le fasse, avec un nom crédible.
+Le n° 9 bloque deux demandes concurrentes, mais pas quelqu'un qui scanne la photo **avant** le vrai téléphone, avec un nom crédible. D'où le code à comparer (décision 26).
