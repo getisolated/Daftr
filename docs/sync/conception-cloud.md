@@ -1,6 +1,6 @@
 # Synchronisation cloud
 
-- **Statut** : Lots 1 à 3 implémentés, suite en attente d'accord
+- **Statut** : Lots 1 à 3 implémentés, lot 4 essayé en local, hébergement à vérifier
 - **Date** : 2026-12-30
 - **Auteur** : Dorian Thivolle
 
@@ -462,6 +462,8 @@ Une seule branche et une seule PR pour la fonctionnalité, avec des commits par 
 Les décisions 1 à 25 datent du 2026-12-30, les suivantes du 2026-12-31.
 
 ## 14. À vérifier
+
+Un serveur écrit à part, essayé en local derrière un vrai serveur web, passe la suite de conformité et l'essai à deux installations (2026-12-31).
 
 Sur au moins un hébergement mutualisé (OVH, par exemple) :
 

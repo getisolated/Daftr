@@ -59,6 +59,9 @@ impl CloudClient {
         if server.is_loopback() {
             builder = builder.no_proxy();
         }
+        if let Some((name, addresses)) = server.pinned_name() {
+            builder = builder.resolve_to_addrs(name, &addresses);
+        }
         let http = builder
             .build()
             .map_err(|error| Error::Tls(error.to_string()))?;

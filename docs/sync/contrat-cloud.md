@@ -7,7 +7,7 @@ Référence pour écrire un serveur compatible. Le pourquoi est dans la [concept
 
 ## 1. Règles générales
 
-- Préfixe : `<adresse configurée>/v1`. HTTPS obligatoire, sauf pour `localhost` et les adresses de bouclage. Aucune redirection n'est suivie.
+- Préfixe : `<adresse configurée>/v1`. HTTPS obligatoire, sauf pour `localhost`, les noms en `.localhost` et les adresses de bouclage. Aucune redirection n'est suivie.
 - Seulement `GET` et `POST`.
 - Tout `POST` est en `multipart/form-data` : un champ `manifest` (JSON, sans nom de fichier) et, pour l'envoi d'objets, un fichier `data`.
 - Réponse en JSON, sauf `changes` (§5.2) et la page de partage (§7). Une action sans résultat répond `{}`.
@@ -210,6 +210,9 @@ cargo run -p cloud-test-server -- --port 8787
 
 # La suite, sur n'importe quel serveur
 CLOUD_TOKEN=… CLOUD_OTHER_TOKEN=… cargo run -p cloud-conformance -- https://notes.example.org
+
+# Deux installations de Daftr qui passent par ce serveur, avec un compte d'essai
+CLOUD_SERVER=https://notes.example.org CLOUD_TOKEN=… cargo test -p adapter-cloud --test engine -- --ignored
 ```
 
 - `CLOUD_OTHER_TOKEN` : jeton d'un second compte, facultatif. Sans lui, l'isolation des comptes n'est pas vérifiée et le rapport le signale.

@@ -21,6 +21,7 @@ use adapter_cloud::engine::{
 use app::AppResult;
 use app::ports::cloud::{CloudApplied, CloudStore};
 use app::ports::secrets::{Secret, SecretName, SecretStore};
+use cloud_protocol::{AccessToken, ServerAddress};
 use cloud_test_server::{Config, TestServer};
 use device::Device;
 use domain::profile::ProfileId;
@@ -114,10 +115,21 @@ impl Install {
         server: &TestServer,
         recovery: Option<RecoveryKey>,
     ) -> adapter_cloud::Result<()> {
+        let token = server.setup_tokens()[0].clone();
+        self.connect_to(server.address().unwrap(), token, recovery)
+            .await
+    }
+
+    async fn connect_to(
+        &self,
+        server: ServerAddress,
+        token: AccessToken,
+        recovery: Option<RecoveryKey>,
+    ) -> adapter_cloud::Result<()> {
         let request = ConnectRequest {
             profile: profile(),
-            server: server.address().unwrap(),
-            token: server.setup_tokens()[0].clone(),
+            server,
+            token,
             recovery,
             device_name: name("PC-Bureau"),
         };
@@ -415,4 +427,62 @@ async fn an_answer_about_a_device_is_kept_until_the_cloud_is_left() {
     assert!(pc.device.cloud.cloud_peer_answered(&laptop).unwrap());
     pc.engine.disconnect(&profile(), false).await.unwrap();
     assert!(!pc.device.cloud.cloud_peer_answered(&laptop).unwrap());
+}
+
+/// Sur un vrai serveur, avec un compte d'essai (tout ce qui est créé est effacé à la fin) :
+/// `CLOUD_SERVER=… CLOUD_TOKEN=… cargo test -p adapter-cloud --test engine -- --ignored`
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "demande un serveur : CLOUD_SERVER et CLOUD_TOKEN"]
+async fn two_devices_work_through_a_hosted_server() {
+    let server = ServerAddress::parse(&std::env::var("CLOUD_SERVER").unwrap()).unwrap();
+    let token = AccessToken::parse(&std::env::var("CLOUD_TOKEN").unwrap()).unwrap();
+    let (pc, phone) = (Install::new(1), Install::new(2));
+    pc.connect_to(server, token, None).await.unwrap();
+    let long = format!("# Longue\n{}", "é — ".repeat(100_000));
+    let cloud = pc.device.cloud_root();
+    pc.device.add("# Courte\nun\ndeux", Some(cloud));
+    pc.device.add(&long, Some(cloud));
+    pc.engine.local_change(&profile());
+
+    let mut link = pc
+        .engine
+        .start_link(&profile(), LinkMode::Copy)
+        .await
+        .unwrap();
+    let mut join = phone.join(reach(&mut link, uri).await).await;
+    let (_, code) = reach(&mut link, shown_code).await;
+    assert_eq!(reach(&mut join, own_code).await, code);
+    pc.engine.answer_link(true);
+    reach(&mut join, |s| (*s == JoinState::Joined).then_some(())).await;
+    until("notes reçues", || {
+        phone.device.contents().contains(&long) && phone.device.contents().len() == 2
+    })
+    .await;
+
+    // Modifiée des deux côtés en même temps : les deux textes restent
+    phone.device.edit(
+        phone.device.find("Courte").id,
+        "# Courte\nun\ndeux\ntéléphone",
+    );
+    pc.device
+        .edit(pc.device.find("Courte").id, "# Courte\nPC\nun\ndeux");
+    phone.engine.local_change(&profile());
+    pc.engine.local_change(&profile());
+    until("modifications réunies", || {
+        [&pc, &phone].iter().all(|install| {
+            let merged = install.device.find("Courte").content;
+            merged == "# Courte\nPC\nun\ndeux\ntéléphone"
+        })
+    })
+    .await;
+
+    let devices = pc.engine.devices(&profile()).await.unwrap();
+    let phone_id = devices.iter().find(|d| !d.current).unwrap().id;
+    pc.engine.revoke_device(&profile(), phone_id).await.unwrap();
+    until("téléphone refusé", || {
+        phone.state() == Some(CloudState::Error)
+    })
+    .await;
+    assert_eq!(phone.device.contents().len(), 2);
+    pc.engine.disconnect(&profile(), true).await.unwrap();
 }

@@ -35,6 +35,9 @@ impl Api {
         if address.is_loopback() {
             builder = builder.no_proxy();
         }
+        if let Some((name, addresses)) = address.pinned_name() {
+            builder = builder.resolve_to_addrs(name, &addresses);
+        }
         Ok(Self {
             http: builder.build()?,
             address,

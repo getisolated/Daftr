@@ -1,6 +1,7 @@
 //! Adresse d'un serveur, telle que l'utilisateur la saisit.
 
 use std::fmt;
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 
 use url::{Host, Url};
 
@@ -29,6 +30,7 @@ pub enum AddressError {
 pub struct ServerAddress {
     base: String,
     loopback: bool,
+    local_name: Option<String>,
 }
 
 impl ServerAddress {
@@ -40,13 +42,16 @@ impl ServerAddress {
             && url.password().is_none()
             && url.query().is_none()
             && url.fragment().is_none();
-        let loopback = is_loopback(url.host().ok_or(AddressError::Invalid)?);
+        let host = url.host().ok_or(AddressError::Invalid)?;
+        let loopback = is_loopback(&host);
+        let local_name = local_name(&host);
         match url.scheme() {
             _ if !plain => Err(AddressError::Invalid),
             "http" if !loopback => Err(AddressError::Insecure),
             "http" | "https" => Ok(Self {
                 base: url.as_str().trim_end_matches('/').to_owned(),
                 loopback,
+                local_name,
             }),
             _ => Err(AddressError::Invalid),
         }
@@ -66,6 +71,18 @@ impl ServerAddress {
     pub fn is_loopback(&self) -> bool {
         self.loopback
     }
+
+    /// Nom en `.localhost` (`daftr.localhost`) et adresses à lui associer. Le client doit les
+    /// imposer : le système ne connaît pas toujours ces noms, et un serveur DNS pourrait les
+    /// envoyer vers une autre machine.
+    pub fn pinned_name(&self) -> Option<(&str, [SocketAddr; 2])> {
+        // Le port est celui de l'adresse du serveur, pas celui-ci
+        let addresses = [
+            SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
+            SocketAddr::from((Ipv6Addr::LOCALHOST, 0)),
+        ];
+        self.local_name.as_deref().map(|name| (name, addresses))
+    }
 }
 
 impl fmt::Display for ServerAddress {
@@ -74,11 +91,19 @@ impl fmt::Display for ServerAddress {
     }
 }
 
-fn is_loopback(host: Host<&str>) -> bool {
+fn is_loopback(host: &Host<&str>) -> bool {
     match host {
-        Host::Domain(name) => name == "localhost",
+        Host::Domain(name) => *name == "localhost" || local_name(host).is_some(),
         Host::Ipv4(ip) => ip.is_loopback(),
         Host::Ipv6(ip) => ip.is_loopback(),
+    }
+}
+
+/// `*.localhost`, réservé à la machine locale par la RFC 6761.
+fn local_name(host: &Host<&str>) -> Option<String> {
+    match host {
+        Host::Domain(name) if name.ends_with(".localhost") => Some((*name).to_owned()),
+        _ => None,
     }
 }
 
@@ -92,6 +117,7 @@ mod tests {
             "http://localhost:8787",
             "http://127.0.0.1:8787",
             "http://[::1]:1",
+            "http://daftr.localhost/cloud",
         ] {
             assert!(
                 ServerAddress::parse(local).unwrap().is_loopback(),
@@ -102,8 +128,20 @@ mod tests {
             "http://notes.example.org",
             "http://192.168.1.10",
             "http://localhost.example.org",
+            "http://notlocalhost",
         ] {
             assert_eq!(ServerAddress::parse(remote), Err(AddressError::Insecure));
+        }
+    }
+
+    #[test]
+    fn local_names_never_rely_on_dns() {
+        let local = ServerAddress::parse("http://daftr.localhost:8080").unwrap();
+        let (name, addresses) = local.pinned_name().unwrap();
+        assert_eq!(name, "daftr.localhost");
+        assert!(addresses.iter().all(|address| address.ip().is_loopback()));
+        for other in ["http://localhost", "https://notes.example.org"] {
+            assert!(ServerAddress::parse(other).unwrap().pinned_name().is_none());
         }
     }
 
