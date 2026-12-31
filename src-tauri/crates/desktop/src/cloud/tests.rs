@@ -135,6 +135,8 @@ async fn requested(server: &TestServer) -> (Pc, Pc, ProfileId, ProfileId) {
     let (a, b) = (Pc::new("PC-Bureau"), Pc::new("PC-Portable"));
     let profile = ProfileId::default_profile();
     a.install.activate(&profile);
+    // Comme dans l'application, B a un profil ouvert : il choisit où recevoir celui de A
+    b.install.activate(&profile);
     let clone = link_by_code(&a.install, &profile, &b.install).await;
     a.connect(server, &profile).await;
     eventually("demande de B", || a.cloud.requests(&profile).len() == 1).await;

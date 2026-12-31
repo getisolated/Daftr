@@ -22,7 +22,7 @@ pub(super) fn encrypt(
         aad: associated,
     };
     cipher(key)
-        .encrypt(XNonce::from_slice(nonce), payload)
+        .encrypt(&XNonce::from(*nonce), payload)
         .map_err(|_| CryptoError::Malformed)
 }
 
@@ -37,13 +37,14 @@ pub(super) fn decrypt(
         aad: associated,
     };
     cipher(key)
-        .decrypt(XNonce::from_slice(nonce), payload)
+        .decrypt(&XNonce::from(*nonce), payload)
         .map(Zeroizing::new)
         .map_err(|_| CryptoError::Decrypt)
 }
 
 fn cipher(key: &Key) -> XChaCha20Poly1305 {
-    XChaCha20Poly1305::new(chacha20poly1305::Key::from_slice(key.as_slice()))
+    let key: &[u8; 32] = key;
+    XChaCha20Poly1305::new(key.into())
 }
 
 /// Clé qui chiffre les trousseaux et les noms destinés à un seul type d'accès.

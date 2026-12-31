@@ -42,9 +42,9 @@ argon2 = "0.6"
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 # Déjà tiré par tauri (même version)
 base64 = "0.22"
-# Déjà tirés par snow et spake2 (mêmes versions)
-chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
 # Déjà tiré par snow (même version)
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc", "zeroize"] }
+# Déjà tiré par spake2 (même version)
 curve25519-dalek = { version = "4.1", default-features = false, features = ["zeroize"] }
 getrandom = "0.3"
 hkdf = "0.12"
