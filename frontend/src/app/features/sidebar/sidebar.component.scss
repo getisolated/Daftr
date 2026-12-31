@@ -59,7 +59,7 @@
 .tree {
   flex: 1;
   min-height: 60px;
-  overflow-y: auto;
+  overflow: hidden auto;
   padding-bottom: 8px;
 
   scrollbar-width: thin;
