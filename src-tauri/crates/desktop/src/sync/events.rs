@@ -78,6 +78,10 @@ impl SyncEvents for WindowSyncEvents {
         if let SyncEvent::Status(status) = &event {
             state.sync.on_status(status);
         }
+        // Une note cloud modifiée par le réseau local repart vers le serveur
+        if let SyncEvent::NotesSynced { profile, .. } = &event {
+            state.cloud.engine.local_change(profile);
+        }
         let active = state.services.data.profile();
         match SyncEventDto::from_event(&event, &active) {
             SyncEventDto::NotesSynced(dto) => {

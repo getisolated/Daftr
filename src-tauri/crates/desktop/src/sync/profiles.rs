@@ -5,10 +5,10 @@
 //! n'est pas chiffrée) sont ouverts le temps d'un accès, puis refermés.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 use adapter_fs::{DATABASE_FILE, ProfileDirectories, SYNC_FOLDER, SpaceIndexFile};
-use adapter_sqlite::{SqliteStore, read_has_shares, read_stored_sync};
+use adapter_sqlite::{SqliteStore, read_has_cloud, read_has_shares, read_stored_sync};
 use app::folders::FoldersService;
 use app::ports::ProfileFiles;
 use app::ports::collection_sync::CollectionSyncStore;
@@ -39,7 +39,7 @@ pub struct DesktopSyncProfiles {
     profiles: Arc<ProfilesService>,
     active: Mutex<Option<ActiveStore>>,
     index: SpaceIndex,
-    hook: Arc<OnceLock<ChangeHook>>,
+    hooks: Arc<RwLock<Vec<ChangeHook>>>,
     /// Langue de l'application : nom par défaut d'un profil cloné dont l'original n'a pas de nom.
     language: Mutex<Language>,
 }
@@ -54,7 +54,7 @@ impl DesktopSyncProfiles {
             profiles,
             active: Mutex::new(None),
             index: SpaceIndex::load(file),
-            hook: Arc::new(OnceLock::new()),
+            hooks: Arc::default(),
             language: Mutex::new(domain::i18n::DEFAULT_LANGUAGE),
         }
     }
@@ -64,11 +64,12 @@ impl DesktopSyncProfiles {
         *lock(&self.language) = language;
     }
 
-    /// Branche le moteur sur les écritures locales (une seule fois, après sa création).
-    pub fn set_change_hook(&self, hook: ChangeHook) {
-        if self.hook.set(hook).is_err() {
-            tracing::warn!("écouteur des écritures déjà branché");
-        }
+    /// Branche un moteur (LAN, cloud) sur les écritures locales, après sa création.
+    pub fn add_change_hook(&self, hook: ChangeHook) {
+        self.hooks
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(hook);
     }
 
     /// Ouvre la base d'un profil (créée au besoin avec son dossier), avec la clé de cet
@@ -81,10 +82,10 @@ impl DesktopSyncProfiles {
             tracing::error!(%error, path = %path.display(), "base du profil illisible");
         })?;
 
-        let hook = Arc::clone(&self.hook);
+        let hooks = Arc::clone(&self.hooks);
         let changed = profile.clone();
         let listener = Arc::new(move || {
-            if let Some(hook) = hook.get() {
+            for hook in hooks.read().unwrap_or_else(PoisonError::into_inner).iter() {
                 hook(&changed);
             }
         });
@@ -176,7 +177,7 @@ impl DesktopSyncProfiles {
     }
 
     /// La base du profil actif, sinon celle du profil (connu) ouverte pour l'occasion.
-    pub(super) fn store_of(&self, profile: &ProfileId) -> AppResult<Arc<SqliteStore>> {
+    pub fn store_of(&self, profile: &ProfileId) -> AppResult<Arc<SqliteStore>> {
         let active = lock(&self.active)
             .as_ref()
             .filter(|active| active.profile == *profile)
@@ -199,6 +200,24 @@ impl DesktopSyncProfiles {
             Ok(space) => self.index.observe(profile, space),
             Err(error) => tracing::warn!(%error, "espace du profil illisible"),
         }
+    }
+
+    /// Les profils branchés sur un serveur cloud, lus sans ouvrir leur base.
+    pub fn cloud_profiles(&self) -> AppResult<Vec<ProfileId>> {
+        let directories = self.directories();
+        let mut joined = Vec::new();
+        for profile in self.profiles.registry().profiles() {
+            let path = directories.directory(&profile.id).join(DATABASE_FILE);
+            // Une base abîmée ne prive pas les autres profils de leur cloud
+            match read_has_cloud(&path) {
+                Ok(true) => joined.push(profile.id.clone()),
+                Ok(false) => {}
+                Err(error) => {
+                    tracing::warn!(%error, profile = profile.id.as_str(), "cloud du profil illisible");
+                }
+            }
+        }
+        Ok(joined)
     }
 
     fn directories(&self) -> ProfileDirectories {

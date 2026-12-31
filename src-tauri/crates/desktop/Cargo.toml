@@ -14,10 +14,12 @@ workspace = true
 tauri-build.workspace = true
 
 [dependencies]
+adapter-cloud.workspace = true
 adapter-fs.workspace = true
 adapter-mcp.workspace = true
 adapter-password.workspace = true
 adapter-print.workspace = true
+adapter-secrets.workspace = true
 adapter-sqlite.workspace = true
 adapter-sync.workspace = true
 app.workspace = true
@@ -44,5 +46,6 @@ window-vibrancy.workspace = true
 
 [dev-dependencies]
 adapter-sync = { workspace = true, features = ["testing"] }
+cloud-test-server.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time", "sync"] }

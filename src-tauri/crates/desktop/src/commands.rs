@@ -4,6 +4,7 @@
 //! les fenêtres (les dialogues bloquants en dépendent).
 
 mod clipboard;
+mod cloud;
 mod collection_sync;
 mod collections;
 mod export;
@@ -102,5 +103,18 @@ pub fn handler() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         sync::sync_set_paused,
         sync::sync_set_device_name,
         sync::sync_set_port,
+        cloud::cloud_state,
+        cloud::cloud_connect,
+        cloud::cloud_disconnect,
+        cloud::cloud_recovery_key,
+        cloud::cloud_devices,
+        cloud::cloud_revoke_device,
+        cloud::cloud_start_link,
+        cloud::cloud_answer_link,
+        cloud::cloud_stop_link,
+        cloud::cloud_start_join,
+        cloud::cloud_stop_join,
+        cloud::cloud_answer_request,
+        cloud::cloud_sync_now,
     ]
 }

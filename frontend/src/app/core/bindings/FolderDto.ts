@@ -25,6 +25,14 @@ parent_id: number | null,
  */
 is_default: 0 | 1, 
 /**
+ * `1` pour un dossier synchronisé avec le cloud.
+ */
+is_cloud: 0 | 1, 
+/**
+ * `1` pour le dossier Cloud lui-même, ni renommable, ni déplaçable, ni supprimable.
+ */
+is_cloud_root: 0 | 1, 
+/**
  * Position sous le parent.
  */
 sort_order: number | null, 

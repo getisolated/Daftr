@@ -30,7 +30,7 @@ pub(super) async fn pair_only(host: &Installation, joiner: &Installation) {
 
 /// `joiner` se lie par code à `host`, qui partage `profile` avec lui ; le clone est créé sans
 /// rien demander, puis la synchronisation initiale se termine. Rend le profil cloné.
-pub(super) async fn link_by_code(
+pub(crate) async fn link_by_code(
     host: &Installation,
     profile: &ProfileId,
     joiner: &Installation,

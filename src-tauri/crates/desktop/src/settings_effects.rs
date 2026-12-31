@@ -5,7 +5,7 @@ use tauri::AppHandle;
 
 use crate::state::desktop;
 use crate::windows::overlay;
-use crate::{mcp, startup, sync, tray, updater};
+use crate::{cloud, mcp, startup, sync, tray, updater};
 
 /// Applique ce que le changement implique (le raccourci global est déjà enregistré par
 /// l'appelant, avant d'accepter le changement).
@@ -33,6 +33,7 @@ pub fn apply(app: &AppHandle, change: &SettingsChange) {
     }
     if change.sync_changed() {
         sync::on_settings_changed(app);
+        cloud::on_settings_changed(app);
     }
     // Un profil verrouillé n'a pas de surveillance : il prendra les réglages à son ouverture
     if change.collections_exclude_changed()

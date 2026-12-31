@@ -1351,14 +1351,17 @@ dependencies = [
 name = "desktop"
 version = "1.7.1"
 dependencies = [
+ "adapter-cloud",
  "adapter-fs",
  "adapter-mcp",
  "adapter-password",
  "adapter-print",
+ "adapter-secrets",
  "adapter-sqlite",
  "adapter-sync",
  "anyhow",
  "app",
+ "cloud-test-server",
  "domain",
  "platform",
  "presentation",

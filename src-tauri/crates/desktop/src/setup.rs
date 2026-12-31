@@ -3,6 +3,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use adapter_cloud::engine::CloudTiming;
 use adapter_fs::{
     DiskExportWriter, ProfileDirectories, ProfileRegistryFile, SettingsFile, ShareDisk,
 };
@@ -19,6 +20,7 @@ use presentation::Services;
 use presentation::data::ActiveData;
 use tauri::{App, AppHandle, Manager, async_runtime};
 
+use crate::cloud::{CloudSetup, CloudState, WindowCloudNotifier, system_secrets};
 use crate::state::{DesktopState, desktop};
 use crate::sync::{SyncSetup, SyncState, WindowSyncEvents, default_device_name};
 use crate::windows::{main_window, overlay};
@@ -37,7 +39,9 @@ pub fn run(app: &mut App) -> anyhow::Result<()> {
     let services = build_services(&handle, &directory);
     let sync = build_sync(&handle, &directory, &services)?;
 
-    app.manage(DesktopState::new(services, sync));
+    let cloud = build_cloud(&handle, &directory, &sync);
+
+    app.manage(DesktopState::new(services, sync, cloud));
     profiles::open_last_active(&handle).context("ouverture du profil")?;
 
     start_windows(&handle)?;
@@ -99,6 +103,17 @@ fn build_sync(app: &AppHandle, directory: &Path, services: &Services) -> anyhow:
     SyncState::new(setup).context("synchronisation")
 }
 
+/// Le cloud, arrêté : il ne démarre que pour les profils branchés sur un serveur.
+fn build_cloud(app: &AppHandle, directory: &Path, sync: &SyncState) -> CloudState {
+    let setup = CloudSetup {
+        secrets: system_secrets(directory),
+        notifier: Arc::new(WindowCloudNotifier::new(app.clone())),
+        runtime: async_runtime::handle().inner().clone(),
+        timing: CloudTiming::default(),
+    };
+    CloudState::new(setup, sync)
+}
+
 /// Le dossier Documents de l'utilisateur ; à défaut, le dossier des données.
 fn documents_folder(app: &AppHandle, fallback: &Path) -> std::path::PathBuf {
     app.path()
@@ -131,4 +146,5 @@ fn start_background(app: &AppHandle) {
     updater::start(app);
     mcp::sync(app);
     crate::sync::start(app);
+    crate::cloud::start(app);
 }

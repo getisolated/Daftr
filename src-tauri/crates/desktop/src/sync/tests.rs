@@ -2,7 +2,7 @@
 //! rien faire tourner, et trois installations simulées de bout en bout.
 
 mod collections;
-mod end_to_end;
-mod installation;
+pub(crate) mod end_to_end;
+pub(crate) mod installation;
 mod profiles;
 mod startup;

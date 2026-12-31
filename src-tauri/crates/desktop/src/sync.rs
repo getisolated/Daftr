@@ -17,7 +17,7 @@ mod lifecycle;
 mod network;
 mod profiles;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub use errors::ipc_error;
 pub use events::WindowSyncEvents;
@@ -126,7 +126,7 @@ impl SyncState {
         let engine = Engine::new(identity, setup.config, deps);
 
         let pushing = engine.clone();
-        profiles.set_change_hook(Arc::new(move |profile| pushing.local_change(profile)));
+        profiles.add_change_hook(Arc::new(move |profile| pushing.local_change(profile)));
         Ok(Self {
             profiles,
             engine,

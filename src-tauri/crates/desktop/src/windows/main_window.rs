@@ -106,8 +106,15 @@ fn on_page_load(window: &WebviewWindow, event: PageLoadEvent, show: bool) {
     }
 }
 
-/// Fermer la fenêtre la cache seulement : l'app vit dans le tray.
+/// Fermer la fenêtre la cache seulement : l'app vit dans le tray. Active, elle reçoit le cloud
+/// plus souvent.
 fn on_window_event(window: &WebviewWindow, event: &WindowEvent) {
+    if let WindowEvent::Focused(focused) = event {
+        desktop(window.app_handle())
+            .cloud
+            .engine
+            .set_focused(*focused);
+    }
     if let WindowEvent::CloseRequested { api, .. } = event
         && !desktop(window.app_handle()).is_quitting()
     {
