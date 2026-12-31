@@ -12,13 +12,16 @@ use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension, Transaction, params, params_from_iter};
 
 use crate::rows::StoredUuid;
-use crate::sync::{FolderRemovalRequest, LocalWrites};
+use crate::sync::{FolderRemovalRequest, LocalWrites, tree};
 use crate::{SqliteStore, placeholders, random_uuid, rows, storage};
 
 const ALL: &str = "SELECT * FROM folders WHERE deleted_at IS NULL ORDER BY id";
 const BY_ID: &str = "SELECT * FROM folders WHERE id = ? AND deleted_at IS NULL";
 const DEFAULT: &str = "SELECT id FROM folders WHERE is_default = 1 AND deleted_at IS NULL LIMIT 1";
-const INSERT: &str = "INSERT INTO folders (uuid, name, parent_id, is_default) VALUES (?, ?, ?, ?)";
+/// Un nouveau dossier appartient à l'arborescence de son parent.
+const INSERT: &str = "INSERT INTO folders (uuid, name, parent_id, is_default, cloud) \
+                      VALUES (?1, ?2, ?3, ?4, \
+                      COALESCE((SELECT cloud FROM folders WHERE id = ?3), 0))";
 /// Le dossier et tout ce qui est dessous (l'`UNION` protège aussi d'un cycle de parents).
 const SUBTREE: &str = "WITH RECURSIVE subtree(id) AS ( \
                          SELECT id FROM folders WHERE id = ? AND deleted_at IS NULL \
@@ -87,9 +90,19 @@ impl FolderStore for SqliteStore {
         })
     }
 
+    /// Un dossier qui entre dans l'arborescence Cloud ou en sort y emmène son contenu.
     fn set_parent(&self, id: i64, parent_id: Option<i64>) -> AppResult<()> {
-        self.write_folders(&[id], |transaction| {
-            transaction.execute(SET_PARENT, params![parent_id, id])
+        self.write(|transaction, local| {
+            let moved = transaction
+                .execute(SET_PARENT, params![parent_id, id])
+                .map_err(storage)?;
+            if moved == 0 {
+                return Ok(());
+            }
+            match tree::crossing(transaction, id).map_err(storage)? {
+                Some(cloud) => tree::rehome(transaction, local, id, cloud),
+                None => local.folders_written(transaction, &[id]),
+            }
         })
     }
 
@@ -209,11 +222,20 @@ fn delete_folder(
                 delete_notes(transaction, &removal.touched_notes, &removal.now)?;
         }
         FolderDeleteMode::MoveToRoot => {
+            // Les notes d'un dossier cloud restent cloud
+            let root = tree::root_of(transaction, id)?;
             let sql = format!(
-                "UPDATE notes SET folder_id = NULL, folder_uuid = NULL WHERE id IN ({})",
+                "UPDATE notes SET folder_id = ?1, \
+                 folder_uuid = (SELECT uuid FROM folders WHERE id = ?1) WHERE id IN ({})",
                 placeholders(removal.touched_notes.len())
             );
-            transaction.execute(&sql, params_from_iter(&removal.touched_notes))?;
+            let values = std::iter::once(Value::from(root)).chain(
+                removal
+                    .touched_notes
+                    .iter()
+                    .map(|note| Value::Integer(*note)),
+            );
+            transaction.execute(&sql, params_from_iter(values))?;
         }
     }
     mark_deleted(transaction, &folders, &removal.now)?;

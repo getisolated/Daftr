@@ -33,7 +33,7 @@ impl Receiver<'_> {
         updates: &[RemoteUpdate],
         applied: &mut Applied,
     ) -> AppResult<()> {
-        let mut client = self.client(transaction)?;
+        let mut client = client(transaction, self.device)?;
         let mut space_changed = false;
 
         for remote in updates {
@@ -49,7 +49,7 @@ impl Receiver<'_> {
                         applied.incomplete.push(remote.doc);
                     }
                     if regressed {
-                        client = self.rebase(transaction)?;
+                        client = rebase(transaction, self.device)?;
                     }
                     space_changed |= changed && remote.doc == DocId::Space;
                     if let (true, DocId::Note(uuid)) = (changed, remote.doc) {
@@ -63,22 +63,6 @@ impl Receiver<'_> {
             applied.space = true;
         }
         Ok(())
-    }
-
-    fn client(&self, connection: &Connection) -> AppResult<DeviceKey> {
-        let generation = state::load(connection).map_err(storage)?.generation;
-        Ok(state::client_key(self.device, generation))
-    }
-
-    /// La base est revenue en arrière : les prochaines écritures prennent un nouvel
-    /// identifiant client pour ne pas réutiliser des horloges déjà connues ailleurs.
-    fn rebase(&self, connection: &Connection) -> AppResult<DeviceKey> {
-        let generation = state::renew_generation(connection)?;
-        tracing::warn!(
-            generation,
-            "base revenue en arrière (sauvegarde restaurée ?) : nouvel identifiant client"
-        );
-        self.client(connection)
     }
 
     fn apply_one(
@@ -132,6 +116,23 @@ impl Receiver<'_> {
         let projected = space_doc::project(&doc, &self.space);
         projection::space(connection, &projected).map_err(storage)
     }
+}
+
+/// Clé de l'identifiant client courant de l'appareil.
+pub(crate) fn client(connection: &Connection, device: &DeviceKey) -> AppResult<DeviceKey> {
+    let generation = state::load(connection).map_err(storage)?.generation;
+    Ok(state::client_key(device, generation))
+}
+
+/// La base est revenue en arrière : les prochaines écritures prennent un nouvel identifiant
+/// client pour ne pas réutiliser des horloges déjà connues ailleurs.
+pub(crate) fn rebase(connection: &Connection, device: &DeviceKey) -> AppResult<DeviceKey> {
+    let generation = state::renew_generation(connection)?;
+    tracing::warn!(
+        generation,
+        "base revenue en arrière (sauvegarde restaurée ?) : nouvel identifiant client"
+    );
+    client(connection, device)
 }
 
 /// Projette le document d'une note dans sa ligne.

@@ -10,6 +10,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use super::state;
 
 const SPACE_DOC: &str = "space";
+const CLOUD_DOC: &str = "cloud";
 
 /// La ligne d'une note et son blob.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -44,19 +45,38 @@ pub(crate) fn write_note(connection: &Connection, id: i64, blob: &Update) -> rus
 
 /// Le blob de l'espace.
 pub(crate) fn space(connection: &Connection) -> rusqlite::Result<Option<Update>> {
+    Ok(document(connection, SPACE_DOC)?.map(|(blob, _)| blob))
+}
+
+/// Le blob de l'arborescence Cloud et son `seq`, `None` si le profil n'a jamais eu de cloud.
+pub(crate) fn cloud(connection: &Connection) -> rusqlite::Result<Option<(Update, i64)>> {
+    document(connection, CLOUD_DOC)
+}
+
+fn document(connection: &Connection, id: &str) -> rusqlite::Result<Option<(Update, i64)>> {
     connection
-        .prepare_cached("SELECT crdt FROM sync_docs WHERE doc_id = ?")?
-        .query_row([SPACE_DOC], |row| row.get::<_, Vec<u8>>(0))
+        .prepare_cached("SELECT crdt, seq FROM sync_docs WHERE doc_id = ?")?
+        .query_row([id], |row| {
+            Ok((Update::from_bytes(row.get(0)?), row.get(1)?))
+        })
         .optional()
-        .map(|blob| blob.map(Update::from_bytes))
 }
 
 /// Écrit le blob de l'espace avec un nouveau `seq`.
 pub(crate) fn write_space(connection: &Connection, blob: &Update) -> rusqlite::Result<i64> {
+    write_document(connection, SPACE_DOC, blob)
+}
+
+/// Écrit le blob de l'arborescence Cloud avec un nouveau `seq`.
+pub(crate) fn write_cloud(connection: &Connection, blob: &Update) -> rusqlite::Result<i64> {
+    write_document(connection, CLOUD_DOC, blob)
+}
+
+fn write_document(connection: &Connection, id: &str, blob: &Update) -> rusqlite::Result<i64> {
     let seq = state::take_seq(connection)?;
     connection
         .prepare_cached("INSERT OR REPLACE INTO sync_docs (doc_id, crdt, seq) VALUES (?, ?, ?)")?
-        .execute(params![SPACE_DOC, blob.as_bytes(), seq])?;
+        .execute(params![id, blob.as_bytes(), seq])?;
     Ok(seq)
 }
 

@@ -5,10 +5,12 @@
 mod client;
 pub mod crypto;
 mod error;
+mod sync;
 mod tls;
 
 pub use client::CloudClient;
 pub use cloud_protocol as protocol;
 pub use error::{CryptoError, Error, Result};
+pub use sync::{CloudReport, CloudSession};
 #[cfg(target_os = "android")]
 pub use tls::init_android;

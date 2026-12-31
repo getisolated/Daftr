@@ -83,6 +83,9 @@ pub(crate) fn migrate(connection: &mut Connection, path: Option<&Path>) -> AppRe
     connection
         .execute_batch(crate::collection_sync::TABLES)
         .map_err(AppError::storage)?;
+    connection
+        .execute_batch(crate::sync::CLOUD_TABLES)
+        .map_err(AppError::storage)?;
     add_color_columns(connection).map_err(AppError::storage)?;
     rename_quick_note_tag(connection).map_err(AppError::storage)?;
     sync_columns::add_sync_columns(connection, path)
@@ -96,6 +99,7 @@ fn add_folder_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_column_if_missing(connection, "notes", "folder_id", folder_reference)?;
     add_column_if_missing(connection, "notes", "sort_order", "INTEGER")?;
     add_column_if_missing(connection, "folders", "sort_order", "INTEGER")?;
+    add_column_if_missing(connection, "folders", "cloud", "INTEGER NOT NULL DEFAULT 0")?;
     connection.execute_batch("CREATE INDEX IF NOT EXISTS idx_notes_folder_id ON notes(folder_id)")
 }
 

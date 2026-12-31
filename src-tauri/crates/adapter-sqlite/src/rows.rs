@@ -48,6 +48,7 @@ pub(crate) fn folder(row: &Row<'_>) -> rusqlite::Result<Folder> {
         name: row.get("name")?,
         parent_id: row.get("parent_id")?,
         is_default: row.get::<_, i64>("is_default")? == 1,
+        cloud: row.get("cloud")?,
         sort_order: row.get("sort_order")?,
         color: row.get("color")?,
         created_at: row

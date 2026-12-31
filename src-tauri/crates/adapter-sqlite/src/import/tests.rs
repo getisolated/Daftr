@@ -13,6 +13,7 @@ fn folder(id: i64, parent_id: Option<i64>) -> Folder {
         name: format!("Dossier {id}"),
         parent_id,
         is_default: false,
+        cloud: false,
         sort_order: Some(2),
         color: Some("#aa00ff".to_owned()),
         created_at: "2022-02-02 02:02:02".to_owned(),

@@ -28,6 +28,12 @@ pub enum Error {
     /// Échec du chiffrement.
     #[error(transparent)]
     Crypto(#[from] CryptoError),
+    /// Base du profil illisible.
+    #[error(transparent)]
+    Storage(app::AppError),
+    /// Le profil n'est pas branché sur un coffre.
+    #[error("profile without cloud")]
+    NotJoined,
 }
 
 impl Error {
@@ -38,7 +44,7 @@ impl Error {
             Self::Refused { code, .. } => {
                 matches!(code, ErrorCode::RateLimited | ErrorCode::Internal)
             }
-            Self::Tls(_) | Self::Crypto(_) => false,
+            Self::Tls(_) | Self::Crypto(_) | Self::Storage(_) | Self::NotJoined => false,
         }
     }
 

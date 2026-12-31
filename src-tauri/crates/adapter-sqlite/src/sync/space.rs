@@ -14,6 +14,7 @@ use domain::sync::{DeviceKey, DeviceName, SpaceId, default_folder_uuid};
 use domain::uuid::Uuid;
 use rusqlite::{Connection, params};
 
+use super::cloud::tree;
 use super::local::{note_blob, reconcile};
 use super::rows::{self, FolderRow, NoteRow};
 use super::{blobs, projection, remote, state};
@@ -133,11 +134,21 @@ fn plan(
         already_synced: false,
         space_id,
         local_folders: &local_folders,
-        local_notes: &rows::local_notes(notes),
+        // Une note cloud garde son uuid : son objet sur le serveur en dépend
+        local_notes: &rows::local_notes(&not_cloud(notes)),
         remote_space: &space_doc::project(doc, space_id),
         remote_notes: &projected,
     };
     Ok(merge::plan(&input)?)
+}
+
+/// Les notes qui ont déjà un document : hors d'un espace, seul le cloud en crée.
+fn not_cloud(notes: &[NoteRow]) -> Vec<NoteRow> {
+    notes
+        .iter()
+        .filter(|note| note.blob.is_none())
+        .cloned()
+        .collect()
 }
 
 /// Le dossier par défaut local prend l'uuid dérivé de l'espace.
@@ -210,11 +221,16 @@ fn keep_local_notes(
     let kept = notes
         .iter()
         .filter(|note| !plan.notes.contains_key(&note.uuid) && !remote.contains(&note.uuid));
+    let cloud = tree::exists(connection).map_err(storage)?;
     for note in kept {
         let Some(row) = rows::note(connection, note.id).map_err(storage)? else {
             continue;
         };
-        let fresh = NoteRow { blob: None, ..row };
+        // Un document existe déjà dans le cloud : en refaire un doublerait le texte
+        let fresh = NoteRow {
+            blob: row.blob.clone().filter(|_| cloud),
+            ..row
+        };
         if let Some(blob) = note_blob(device, &fresh)? {
             blobs::write_note(connection, note.id, &blob).map_err(storage)?;
         }
@@ -230,11 +246,19 @@ fn write_remote_notes(
     remote_notes: &[(Uuid, NoteDoc)],
     local: &[NoteRow],
 ) -> AppResult<()> {
+    let cloud = tree::exists(connection).map_err(storage)?;
     for (uuid, doc) in remote_notes {
         if let Some(note) = local.iter().find(|note| note.uuid == *uuid) {
             let current = rows::note(connection, note.id).map_err(storage)?;
-            if let Some(row) = current {
-                reconcile(doc, &row);
+            match current {
+                // Même document, reçu du cloud : les deux historiques fusionnent
+                Some(NoteRow {
+                    blob: Some(blob), ..
+                }) if cloud => doc.apply_update(&blob)?,
+                Some(row) => {
+                    reconcile(doc, &row);
+                }
+                None => {}
             }
         }
         remote::project_note(connection, device, *uuid, &doc.encode())?;
