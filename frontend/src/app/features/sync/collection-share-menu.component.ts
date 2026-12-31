@@ -114,7 +114,7 @@ export class CollectionShareMenuComponent {
   readonly y = input.required<number>();
   readonly closed = output<void>();
 
-  protected readonly devices = computed(() => matrixDevices(this.sync.devices()));
+  protected readonly devices = computed(() => matrixDevices(this.sync.devices()).filter(device => device.collections || this.isChecked(device.key)));
   protected readonly summary = signal<FolderSummary | null>(null);
   protected readonly applying = signal<ReadonlySet<string>>(new Set());
   protected readonly error = signal<string | null>(null);

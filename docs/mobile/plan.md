@@ -190,7 +190,7 @@ Xiaomi M2101K9G, Android 12, WebView 159, version de débogage.
 ### Synchronisation LAN (lot 6)
 
 - **Liaison** : « Scanner le QR code » (`tauri-plugin-barcode-scanner`, caméra derrière la page), « Saisir un code », ou code du téléphone montré à l'autre appareil.
-- **Collections** : le téléphone ne les annonce pas dans `Hello` ; les autres appareils ne lui en proposent aucune.
+- **Collections** : le téléphone ne les annonce pas dans `Hello` ; les autres appareils ne lui en proposent aucune, et n'affichent pas d'interrupteur de collection pour lui.
 - **Type** : `DeviceKind::Phone`. Une version plus ancienne de Daftr l'affiche comme « appareil inconnu ».
 
 | Point | Résultat (2026-12-30) |
@@ -198,8 +198,8 @@ Xiaomi M2101K9G, Android 12, WebView 159, version de débogage.
 | Liaison par le contenu d'un QR code, réception d'un profil, notes dans les deux sens | ✅ Émulateur Android et moteur de synchronisation réel sur PC |
 | Affichage de la caméra, autorisation accordée, retour | ✅ Émulateur |
 | Autorisation refusée, QR code étranger, appareil injoignable | ✅ Interface seulement, dans un navigateur avec une caméra simulée |
-| Lecture d'un vrai QR code par la caméra | ⚠️ À essayer sur un téléphone |
-| Découverte mDNS, reprise après veille | ⚠️ **Non testées** : l'émulateur est isolé du réseau et le Wi-Fi utilisé isole les appareils |
+| Lecture du QR code par la caméra, liaison, réception d'un profil, synchronisation des notes | ✅ Xiaomi M2101K9G et PC Windows, par le point d'accès du PC (2026-12-31) |
+| Découverte mDNS (reconnexion sans nouveau scan), reprise après veille | ⚠️ À essayer sur le téléphone |
 
 ### Publication : deux pipelines, deux versions
 

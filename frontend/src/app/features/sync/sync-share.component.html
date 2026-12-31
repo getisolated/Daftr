@@ -68,12 +68,14 @@
     <span class="label-cell" [title]="row.label">{{ row.label }}</span>
     @for (cell of row.cells; track cell.deviceKey) {
       <span class="cell">
-        <app-toggle
-          [checked]="cell.checked"
-          [attr.aria-label]="i18n.t('sync.screen.cell', { row: row.label, device: deviceName(cell.deviceKey) })"
-          [class.busy]="isApplying(row, cell.deviceKey)"
-          (checkedChange)="toggle(row, cell.deviceKey, $event)"
-        />
+        @if (cell.available) {
+          <app-toggle
+            [checked]="cell.checked"
+            [attr.aria-label]="i18n.t('sync.screen.cell', { row: row.label, device: deviceName(cell.deviceKey) })"
+            [class.busy]="isApplying(row, cell.deviceKey)"
+            (checkedChange)="toggle(row, cell.deviceKey, $event)"
+          />
+        }
         @if (cell.pending) {
           <svg class="pending" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" [attr.aria-label]="i18n.t('sync.screen.pending')">
             <title>{{ i18n.t('sync.screen.pending') }}</title>

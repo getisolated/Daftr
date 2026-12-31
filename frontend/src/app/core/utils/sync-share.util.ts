@@ -5,6 +5,8 @@ import { ProfileShares, TrustedDevice } from '../models/sync.model';
 export interface MatrixDevice {
   key: string;
   name: string;
+  /** Whether it can receive folder collections: a phone has none. */
+  collections: boolean;
 }
 
 /** A box of the matrix: whether the row is shared with the device, and whether the device has not taken it yet. */
@@ -13,6 +15,8 @@ export interface MatrixCell {
   checked: boolean;
   /** Shared, but nothing exchanged yet (the device is absent, or has not answered). */
   pending: boolean;
+  /** Whether the box is shown: a phone receives no collection. One already shared stays shown, to stop it. */
+  available: boolean;
 }
 
 /** A row of the matrix: the profile itself, or one of its collections. */
@@ -39,7 +43,7 @@ const BADGE_MAX = 9;
 export function matrixDevices(devices: readonly TrustedDevice[]): MatrixDevice[] {
   return devices
     .filter(device => device.revokedAt === null)
-    .map(device => ({ key: device.key, name: device.name }))
+    .map(device => ({ key: device.key, name: device.name, collections: device.kind !== 'phone' }))
     .sort((a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
 }
 
@@ -56,7 +60,7 @@ export function profileRow(profileId: string, label: string, shares: ProfileShar
       const cell = known.find(candidate => candidate.deviceKey === device.key);
       const checked = cell?.shared ?? false;
 
-      return { deviceKey: device.key, checked, pending: checked && (cell?.pending ?? false) };
+      return { deviceKey: device.key, checked, pending: checked && (cell?.pending ?? false), available: true };
     }),
   };
 }
@@ -79,7 +83,9 @@ export function collectionRows(
         cells: devices.map(device => {
           const peer = share?.devices.find(candidate => candidate.key === device.key);
 
-          return { deviceKey: device.key, checked: peer !== undefined, pending: peer?.state === 'offered' };
+          const checked = peer !== undefined;
+
+          return { deviceKey: device.key, checked, pending: peer?.state === 'offered', available: device.collections || checked };
         }),
       };
     });
