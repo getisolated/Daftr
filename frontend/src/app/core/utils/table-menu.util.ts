@@ -4,10 +4,24 @@ import type { ContextMenuEntry, ContextMenuItem } from '../../shared/context-men
 
 export const TABLE_ACTION_PREFIX = 'table:';
 
+const ACTION_ICONS: Record<TableAction, string> = {
+  addColumn: 'M4 4h6v16H4zM17 9v6M14 12h6',
+  addRow: 'M4 4h16v6H4zM12 14v6M9 17h6',
+  deleteColumn: 'M4 4h6v16H4zM14.5 9.5l5 5M19.5 9.5l-5 5',
+  deleteRow: 'M4 4h16v6H4zM9.5 14.5l5 5M14.5 14.5l-5 5',
+  moveColumnLeft: 'M20 4v16M15 12H4M9 7l-5 5 5 5',
+  moveColumnRight: 'M4 4v16M9 12h11M15 7l5 5-5 5',
+  moveRowUp: 'M4 20h16M12 15V4M7 9l5-5 5 5',
+  moveRowDown: 'M4 4h16M12 9v11M7 15l5 5 5-5',
+  alignLeft: 'M4 6h16M4 12h10M4 18h13',
+  alignCenter: 'M4 6h16M7 12h10M5.5 18h13',
+  alignRight: 'M4 6h16M10 12h10M7 18h13',
+};
+
 /** Context-menu entries of a table cell: they act on its row and on its column. */
 export function tableMenu(t: Translator, cell: TableCursorInfo): ContextMenuEntry[] {
   const item = (action: TableAction, label: string, enabled = true): ContextMenuItem => ({
-    id: `${TABLE_ACTION_PREFIX}${action}`, label, disabled: !enabled,
+    id: `${TABLE_ACTION_PREFIX}${action}`, label, icon: ACTION_ICONS[action], disabled: !enabled,
   });
 
   return [

@@ -105,6 +105,10 @@ const SAVE_DEBOUNCE_MS = 1000;
 /** How long "Changed on <device>" stays after the open note received changes from another device. */
 const REMOTE_CHANGE_BADGE_MS = 8000;
 
+/** Same drawings as in the formatting bar and on the hovered quick note. */
+const ICON_DRAFT = 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z';
+const ICON_CONVERT = 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 18v-6M9 15h6';
+
 @Component({
   selector: 'app-editor',
   standalone: true,
@@ -1050,12 +1054,12 @@ export class EditorComponent implements OnDestroy, OnChanges {
         event.preventDefault();
         const t = this.i18n.t;
         const items: ContextMenuEntry[] = [
-          { id: 'draft', label: t('editor.menu.toggleDraft'), shortcut: this.shortcutLabel('editor.draft') },
+          { id: 'draft', label: t('editor.menu.toggleDraft'), icon: ICON_DRAFT, shortcut: this.shortcutLabel('editor.draft') },
         ];
         const quickNoteId = this.quickNoteAt(event);
 
         if (quickNoteId !== null) {
-          items.push({ divider: true }, { id: `quick:convert:${quickNoteId}`, label: t('editor.quickNote.convert') });
+          items.push({ divider: true }, { id: `quick:convert:${quickNoteId}`, label: t('editor.quickNote.convert'), icon: ICON_CONVERT });
         }
 
         const table = this.editorView ? describeTableAtCursor(this.editorView.state) : null;
