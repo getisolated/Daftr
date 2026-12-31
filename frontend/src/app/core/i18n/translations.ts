@@ -1,3 +1,4 @@
+import { EN_CLOUD } from './translations/en/cloud';
 import { EN_COLLECTION_SYNC } from './translations/en/collection-sync';
 import { EN_COMMON } from './translations/en/common';
 import { EN_EDITOR } from './translations/en/editor';
@@ -7,6 +8,7 @@ import { EN_SIDEBAR } from './translations/en/sidebar';
 import { EN_SYNC } from './translations/en/sync';
 import { EN_UI } from './translations/en/ui';
 import { EN_WORKSPACE } from './translations/en/workspace';
+import { FR_CLOUD } from './translations/fr/cloud';
 import { FR_COLLECTION_SYNC } from './translations/fr/collection-sync';
 import { FR_COMMON } from './translations/fr/common';
 import { FR_EDITOR } from './translations/fr/editor';
@@ -29,6 +31,7 @@ export const EN = {
   ...EN_PROFILES,
   ...EN_SYNC,
   ...EN_COLLECTION_SYNC,
+  ...EN_CLOUD,
 } as const;
 
 export type TranslationKey = keyof typeof EN;
@@ -46,6 +49,7 @@ const FR: Record<TranslationKey, string> = {
   ...FR_PROFILES,
   ...FR_SYNC,
   ...FR_COLLECTION_SYNC,
+  ...FR_CLOUD,
 };
 
 export const TRANSLATIONS: Record<Language, Record<TranslationKey, string>> = { en: EN, fr: FR };

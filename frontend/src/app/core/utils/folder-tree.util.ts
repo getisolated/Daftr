@@ -39,10 +39,19 @@ function compareSortOrder(a: number | null, b: number | null): number {
   return b === null ? -1 : a - b;
 }
 
-/** Default folder first (it is the landing place of new notes), then manual order, then alphabetical. */
+/** The folders the app manages (the default one, the Cloud one) are neither renamed, moved nor deleted. */
+export function isFixedFolder(folder: Pick<Folder, 'isDefault' | 'isCloudRoot'>): boolean {
+  return folder.isDefault || folder.isCloudRoot;
+}
+
+/** Default folder first (it is the landing place of new notes), then the Cloud one, manual order, alphabetical. */
 function compareFolders(a: Folder, b: Folder): number {
   if (a.isDefault !== b.isDefault) {
     return a.isDefault ? -1 : 1;
+  }
+
+  if (!!a.isCloudRoot !== !!b.isCloudRoot) {
+    return a.isCloudRoot ? -1 : 1;
   }
 
   return compareSortOrder(a.sortOrder, b.sortOrder) || a.name.localeCompare(b.name);
@@ -195,7 +204,7 @@ export function isFolderDescendant(folders: Folder[], folderId: number, ancestor
 export function canMoveFolder(folders: Folder[], folderId: number, targetParentId: number | null): boolean {
   const folder = folders.find(f => f.id === folderId);
 
-  if (!folder || folder.isDefault || folder.parentId === targetParentId) {
+  if (!folder || isFixedFolder(folder) || folder.parentId === targetParentId) {
     return false;
   }
 
@@ -275,8 +284,8 @@ export function resolveFolderRowDrop(
   ratio: number,
 ): DropPlacement {
   if (dragKind === 'folder') {
-    // Nothing can be placed above the default folder: it always stays first
-    if (ratio < DROP_EDGE_RATIO && !folder.isDefault) {
+    // Nothing can be placed above the default folder nor the Cloud one: they always stay first
+    if (ratio < DROP_EDGE_RATIO && !isFixedFolder(folder)) {
       return { kind: 'between', parentId: folder.parentId, anchorId: folder.id, side: 'before' };
     }
 
@@ -306,8 +315,8 @@ export function resolveNoteRowDrop(
 }
 
 /**
- * Sibling ids once `movedId` is inserted before/after `anchorId`. `minIndex` keeps a pinned first sibling
- * (the default folder) in front. An unknown anchor appends at the end.
+ * Sibling ids once `movedId` is inserted before/after `anchorId`. `minIndex` keeps the pinned first siblings
+ * (the default folder, the Cloud one) in front. An unknown anchor appends at the end.
  */
 export function insertSibling(
   siblingIds: number[],

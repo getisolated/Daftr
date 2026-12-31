@@ -11,6 +11,7 @@ import { CheckboxComponent } from '../../shared/ui/checkbox.component';
 import { SelectComponent } from '../../shared/ui/select.component';
 import { DaftrLogotypeComponent } from '../../shared/ui/brand.component';
 import { McpSettingsComponent } from './mcp-settings.component';
+import { CloudSettingsComponent } from '../cloud/cloud-settings.component';
 import { CollectionFolderSettingComponent } from '../sync/collection-folder-setting.component';
 import { SyncSettingsComponent } from '../sync/sync-settings.component';
 import {
@@ -20,7 +21,7 @@ import {
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [CheckboxComponent, SelectComponent, DaftrLogotypeComponent, McpSettingsComponent, SyncSettingsComponent, CollectionFolderSettingComponent],
+  imports: [CheckboxComponent, SelectComponent, DaftrLogotypeComponent, McpSettingsComponent, SyncSettingsComponent, CollectionFolderSettingComponent, CloudSettingsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (isOpen()) {
@@ -145,6 +146,10 @@ import {
                         @case ('receivedFolder') {
                           <div class="description">{{ descriptionOf(def) }}</div>
                           <app-collection-folder-setting />
+                        }
+                        @case ('cloud') {
+                          <div class="description">{{ descriptionOf(def) }}</div>
+                          <app-cloud-settings />
                         }
                       }
                     </div>

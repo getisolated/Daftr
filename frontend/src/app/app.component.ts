@@ -28,7 +28,11 @@ import { ThemeService } from './core/services/theme.service';
 import { ProfilesService } from './core/services/profiles.service';
 import { ConfirmDialogAction, ConfirmDialogComponent } from './shared/ui/confirm-dialog.component';
 import { ToastStackComponent } from './shared/ui/toast-stack.component';
+import { CloudLinkDialogComponent } from './features/cloud/cloud-link-dialog.component';
+import { CloudRecoveryDialogComponent } from './features/cloud/cloud-recovery-dialog.component';
+import { CloudRequestDialogComponent } from './features/cloud/cloud-request-dialog.component';
 import { SyncScreenComponent } from './features/sync/sync-screen.component';
+import { CloudService } from './core/services/cloud.service';
 import { CollectionSyncService } from './core/services/collection-sync.service';
 import { SyncService } from './core/services/sync.service';
 import { ToastService } from './core/services/toast.service';
@@ -43,6 +47,7 @@ import { findSampleNotesToGather } from './core/utils/sample-notes.util';
   imports: [
     TabsBarComponent, EditorComponent, PaletteComponent, HomeComponent, SettingsComponent, SidebarComponent, ZenSidebarComponent, FormattingBarComponent,
     BacklinksPanelComponent, ConfirmDialogComponent, ToastStackComponent, SyncScreenComponent,
+    CloudLinkDialogComponent, CloudRecoveryDialogComponent, CloudRequestDialogComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -91,6 +96,16 @@ import { findSampleNotesToGather } from './core/utils/sample-notes.util';
       }
       @if (syncScreenOpen()) {
         <app-sync-screen />
+      }
+      @switch (cloudDialog()) {
+        @case ('link') { <app-cloud-link-dialog /> }
+        @case ('recovery') { <app-cloud-recovery-dialog /> }
+        @case ('newRecovery') { <app-cloud-recovery-dialog [fresh]="true" /> }
+        @default {
+          @for (request of cloudRequests(); track request.deviceKey) {
+            <app-cloud-request-dialog [request]="request" />
+          }
+        }
       }
       <app-toast-stack
         [toasts]="toasts.toasts()"
@@ -176,6 +191,8 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly sync = inject(SyncService);
   // Injected eagerly too: the shared collections (statuses, entries to configure) follow their events from the start
   private readonly collectionSync = inject(CollectionSyncService);
+  // Injected eagerly as well: the devices asking for the cloud, the notes taken out of it elsewhere
+  private readonly cloud = inject(CloudService);
   protected readonly toasts = inject(ToastService);
 
   readonly activeNoteId = this.tabsService.activeNoteId;
@@ -187,6 +204,12 @@ export class AppComponent implements OnInit, OnDestroy {
     this.formattingBar.visible() && this.activeNoteId() !== null && !this.formattingBar.previewOnly());
   readonly formattingBarPosition = this.formattingBar.position;
   readonly syncScreenOpen = this.sync.screenOpen;
+  readonly cloudDialog = this.cloud.dialog;
+  /** The device to answer, at most one: a list so that the next one gets a new dialog (empty password). */
+  readonly cloudRequests = computed(() => {
+    const request = this.cloud.request();
+    return request ? [request] : [];
+  });
 
   /** The read-only quick notes document has no identity of its own to be linked to. */
   readonly backlinksShown = computed(() => {
@@ -347,6 +370,8 @@ export class AppComponent implements OnInit, OnDestroy {
       handler: () => {
         // Escape belongs to an open drop-down first
         if (document.querySelector('[data-select-open]')) return;
+        // Then to the dialog above the settings (link, recovery key, confirmation), which closes itself
+        if (document.querySelector('app-cloud-link-dialog, app-cloud-recovery-dialog, app-cloud-request-dialog, app-cloud-settings app-confirm-dialog')) return;
         if (this.settingsService.isOpen()) this.settingsService.close();
         else if (this.paletteService.isOpen()) this.paletteService.close();
         else this.editorRef?.closeSearch();

@@ -358,3 +358,18 @@ describe('visibleFolderOptions', () => {
     expect(visibleFolderOptions(options, new Set([4, 5]))).toHaveLength(5);
   });
 });
+
+describe('Cloud folder', () => {
+  const cloud: Folder = { ...folder(9, 'Cloud'), isCloud: true, isCloudRoot: true };
+  const folders = [...FOLDERS, cloud];
+
+  it('comes right after the default folder', () => {
+    expect(buildFolderTree(folders, []).map(node => node.folder.id)).toEqual([1, 9, 5, 2]);
+  });
+
+  it('never moves and lets nothing above it, but receives folders', () => {
+    expect(canMoveFolder(folders, 9, 2)).toBe(false);
+    expect(canMoveFolder(folders, 2, 9)).toBe(true);
+    expect(resolveFolderRowDrop('folder', cloud, false, 0.1)).toEqual({ kind: 'into', folderId: 9 });
+  });
+});
