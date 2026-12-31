@@ -89,11 +89,26 @@ pub fn open_settings(app: &AppHandle) {
     emit_to(app, MAIN, OPEN_SETTINGS, ());
 }
 
+/// Applique le zoom des réglages à la fenêtre principale, si elle existe.
+pub fn apply_zoom(app: &AppHandle, settings: &AppSettings) {
+    if let Some(window) = app.get_webview_window(MAIN) {
+        set_zoom(&window, settings);
+    }
+}
+
+fn set_zoom(window: &WebviewWindow, settings: &AppSettings) {
+    if let Err(error) = window.set_zoom(settings.zoom_factor()) {
+        tracing::warn!(%error, "zoom non appliqué");
+    }
+}
+
 fn on_page_load(window: &WebviewWindow, event: PageLoadEvent, show: bool) {
     if event != PageLoadEvent::Finished {
         return;
     }
     let app = window.app_handle();
+    // Avant de montrer la fenêtre : elle s'affiche directement à la bonne taille
+    set_zoom(window, &desktop(app).services.settings.current());
     // Un rechargement du renderer ne doit ni remontrer la fenêtre ni rouvrir les fichiers
     if desktop(app).take_launch_files() {
         if show && let Err(error) = window.show() {

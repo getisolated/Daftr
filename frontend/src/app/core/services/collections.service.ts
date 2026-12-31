@@ -3,6 +3,7 @@ import {
   Collection, CollectionChange, CollectionFileRef, CollectionGraph, CollectionKind, CollectionNode, CollectionSearchHit,
   CollectionState, CollectionsEvent,
 } from '../models/collection.model';
+import { ImageRevisions, bumpImageRevisions } from '../utils/collection-images.util';
 import { baseName, flattenFiles, labelCollections, movedPath, parentPath } from '../utils/collection.util';
 import { CollectionRow, CollectionsBridgeService } from './collections-bridge.service';
 import { FileDocsService } from './file-docs.service';
@@ -34,6 +35,8 @@ export class CollectionsService {
   private readonly _lastChange = signal<CollectionChange | null>(null);
   private readonly _selectedRoot = signal<string | null>(null);
   private readonly _graphs = signal<ReadonlyMap<string, CollectionGraph>>(new Map());
+  private readonly _imageRevisions = signal<ReadonlyMap<string, ImageRevisions>>(new Map());
+  private imageRevision = 0;
   private search: RunningSearch | null = null;
   private started = false;
 
@@ -60,6 +63,9 @@ export class CollectionsService {
 
   /** Files modified on disk, as last reported: the editor reloads an open one. */
   readonly lastChange = this._lastChange.asReadonly();
+
+  /** Images changed on disk since the start, by collection: the preview loads them again. */
+  readonly imageRevisions = this._imageRevisions.asReadonly();
 
   /** Every file of every collection, for the palette. */
   readonly files = computed<{ ref: CollectionFileRef; label: string }[]>(() =>
@@ -245,6 +251,9 @@ export class CollectionsService {
         // An edited file may have gained or lost links
         this.refreshGraph(event.root);
         break;
+      case 'imagesChanged':
+        this.onImagesChanged(event.root, event.paths);
+        break;
       case 'graph':
         this._graphs.update(graphs => new Map(graphs).set(event.root, event.graph));
         break;
@@ -252,6 +261,11 @@ export class CollectionsService {
         this.onSearchResults(event);
         break;
     }
+  }
+
+  private onImagesChanged(root: string, paths: readonly string[]): void {
+    const revision = ++this.imageRevision;
+    this._imageRevisions.update(all => new Map(all).set(root, bumpImageRevisions(all.get(root), paths, revision)));
   }
 
   /** Only the selected collection's graph is kept up to date: reading every file of every collection is wasted. */

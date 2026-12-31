@@ -39,8 +39,9 @@ pub const SYNC_DEVICE_LINKED: &str = "sync:device-linked";
 /// Un appareil nous a retirés de ses appareils : le lien est coupé de notre côté aussi
 /// (charge utile : `DeviceRemovedDto`).
 pub const SYNC_DEVICE_REMOVED: &str = "sync:device-removed";
-/// Profil partagé par un appareil, accepté d'office : un clone est créé (charge utile :
-/// `ProfileReceivedDto`).
+/// Profils reçus en attente d'un choix, nouveaux ou réglés (charge utile : `ProfileOffersDto`).
+pub const SYNC_PROFILE_OFFERS: &str = "sync:profile-offers";
+/// Profil partagé par un appareil, arrivé ici (charge utile : `ProfileReceivedDto`).
 pub const SYNC_PROFILE_RECEIVED: &str = "sync:profile-received";
 /// Collections reçues « à configurer » nouvelles ou retirées (charge utile :
 /// `CollectionOffersDto`).

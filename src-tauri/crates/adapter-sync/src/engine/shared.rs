@@ -19,6 +19,7 @@ use tokio::sync::{Notify, oneshot, watch};
 use tokio::task::{AbortHandle, JoinHandle};
 
 use super::collection_state::ShareRuntime;
+use super::incoming::{OfferTarget, PendingProfile};
 use super::{EngineConfig, EngineDeps};
 use crate::clock::Clock;
 use crate::discovery::Discovery;
@@ -52,6 +53,8 @@ pub(crate) enum Command<P> {
     Push(P),
     /// Envoyer les offres en attente pour cet appareil.
     SendOffers,
+    /// L'utilisateur a choisi où recevoir ce profil proposé : l'accepter.
+    AcceptOffer(SpaceId),
     /// Les partages de collections ont changé : offres, manifestes, partages arrêtés.
     CollectionsChanged,
     /// Des fichiers d'une collection partagée ont changé sur le disque.
@@ -121,6 +124,9 @@ pub(crate) struct Retry {
 /// État mutable du moteur.
 pub(crate) struct State<P> {
     pub paused: bool,
+    /// Moteur arrêté : seul un `Engine::refresh` explicite le relance, jamais une tâche de fond
+    /// encore en route.
+    pub stopped: bool,
     /// Port d'écoute demandé (0 : choisi par le système).
     pub port: u16,
     pub device_name: DeviceName,
@@ -134,6 +140,10 @@ pub(crate) struct State<P> {
     pub next_session: u64,
     pub pairing: Option<PairingMode>,
     pub outgoing_offers: HashMap<DeviceKey, Vec<P>>,
+    /// Profils reçus en attente du choix de l'utilisateur, dans l'ordre d'arrivée.
+    pub incoming_offers: Vec<PendingProfile>,
+    /// Choix faits, jusqu'à la fin de la réception.
+    pub offer_targets: HashMap<(DeviceKey, SpaceId), OfferTarget<P>>,
     /// Espaces rejoints dont la synchronisation initiale n'est pas finie.
     pub joining: HashSet<SpaceId>,
     /// Collections partagées : résumé du dossier et avancement par appareil.
@@ -178,6 +188,7 @@ impl<P: ProfileKey> Shared<P> {
     ) -> Arc<Self> {
         let state = State {
             paused: false,
+            stopped: false,
             port: config.port,
             device_name: config.device_name.clone(),
             runtime: None,
@@ -188,6 +199,8 @@ impl<P: ProfileKey> Shared<P> {
             next_session: 0,
             pairing: None,
             outgoing_offers: HashMap::new(),
+            incoming_offers: Vec::new(),
+            offer_targets: HashMap::new(),
             joining: HashSet::new(),
             collections: HashMap::new(),
             pending_share_pushes: HashSet::new(),
@@ -242,7 +255,8 @@ impl<P: ProfileKey> Shared<P> {
     }
 
     /// Enregistre une session avec `remote` si elle l'emporte sur celle déjà ouverte (une
-    /// seule connexion par paire d'appareils) ; rend son numéro, `None` si elle doit fermer.
+    /// seule connexion par paire d'appareils) ; rend son numéro, `None` si elle doit fermer (aussi
+    /// quand le moteur est arrêté : la connexion a pu commencer avant).
     pub(crate) fn register_session(
         &self,
         remote: DeviceKey,
@@ -251,6 +265,9 @@ impl<P: ProfileKey> Shared<P> {
     ) -> Option<u64> {
         let local = self.identity.key();
         let mut state = self.state();
+        if state.stopped {
+            return None;
+        }
         if let Some(existing) = state.sessions.get(&remote)
             && !new_session_wins(existing.initiator, initiator, &local, &remote)
         {

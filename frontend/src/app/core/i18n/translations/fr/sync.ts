@@ -81,6 +81,16 @@ export const FR_SYNC: Record<keyof typeof EN_SYNC, string> = {
   'sync.device.desktop': 'Ordinateur fixe',
   'sync.device.unknown': 'Appareil',
 
+  // Profil proposé par un autre appareil
+  'sync.offer.title': 'Recevoir le profil « {name} »',
+  'sync.offer.message': '{device} partage ce profil avec cet appareil. Où voulez-vous le recevoir ?',
+  'sync.offer.new': 'Créer un nouveau profil « {name} »',
+  'sync.offer.newHint': 'Vos profils actuels ne changent pas.',
+  'sync.offer.current': 'Utiliser le profil courant « {name} »',
+  'sync.offer.currentHint': 'Les notes des deux profils sont réunies, sur les deux appareils.',
+  'sync.offer.confirm': 'Recevoir',
+  'sync.offer.later': 'Plus tard',
+
   // Notifications
   'sync.toast.linked': '{name} est maintenant lié à cet ordinateur.',
   'sync.toast.initialDone': 'Synchronisation initiale de « {profile} » terminée.',

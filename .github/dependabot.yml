@@ -1,0 +1,54 @@
+# Dependabot: automated dependency and security updates.
+#
+# Opens grouped pull requests for the Cargo workspace, the npm packages and the
+# GitHub Actions used by the workflows. Security updates are raised on top of the
+# weekly schedule as soon as an advisory matches a dependency in the lockfiles.
+# Each update goes through the normal CI (ci.yml) before it can be merged.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /src-tauri
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      rust-dependencies:
+        patterns:
+          - "*"
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      npm-root:
+        patterns:
+          - "*"
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      angular:
+        patterns:
+          - "@angular*"
+          - "angular-eslint"
+      frontend-dependencies:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "@angular*"
+          - "angular-eslint"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      actions:
+        patterns:
+          - "*"

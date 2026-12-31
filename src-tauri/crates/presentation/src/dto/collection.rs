@@ -202,6 +202,13 @@ pub enum CollectionEventDto {
         /// Chemins relatifs.
         paths: Vec<String>,
     },
+    /// Images ajoutées, modifiées ou supprimées.
+    ImagesChanged {
+        /// Collection.
+        root: String,
+        /// Chemins relatifs d'images ou de dossiers ; vide pour toute la collection.
+        paths: Vec<String>,
+    },
     /// Résultats d'une recherche, par fichier.
     SearchResults {
         /// Recherche.
@@ -242,6 +249,7 @@ impl From<CollectionEvent> for CollectionEventDto {
             }
             CollectionEvent::Error { root, message } => Self::Error { root, message },
             CollectionEvent::Changed { root, paths } => Self::Changed { root, paths },
+            CollectionEvent::ImagesChanged { root, paths } => Self::ImagesChanged { root, paths },
             CollectionEvent::SearchResults {
                 request_id,
                 root,

@@ -12,14 +12,14 @@ Statut : **plan validé** (retour de recette du 2026-11-24 sur deux PC réels : 
 | Étape | Fréquence | Qui décide | Effet |
 |-------|-----------|------------|-------|
 | **Appairer** | une seule fois | les deux appareils (code ou QR) | lien de confiance entre deux appareils du même « parc ». Aucun profil à choisir. |
-| **Partager un profil** | à volonté | la source (A) | B reçoit **sans confirmation** un clone du profil (même nom, même icône). Toast sur B : « Profil “X” reçu depuis A » + bouton **Basculer**. |
+| **Partager un profil** | à volonté | la source (A) | B choisit de le recevoir dans un nouveau profil (même nom, même icône) ou dans son profil courant. Toast sur B : « Profil “X” reçu depuis A » + bouton **Basculer**. |
 | **Partager une collection** | à volonté | la source (A) | B reçoit une demande **à configurer** dans l'écran de synchronisation ; rien n'est écrit sur son disque avant son « Activer ». |
 
 Décisions :
 
 1. L'appairage est symétrique ; ensuite chaque appareil peut partager vers l'autre.
 2. Un profil protégé par mot de passe maître se partage quand même : le mot de passe n'est **pas** transmis, le clone arrive sans mot de passe, et un avertissement le dit à côté de la case sur A.
-3. « Fusionner avec un profil existant » disparaît : un clone arrive toujours comme nouveau profil, même si B a déjà un profil du même nom. Le profil par défaut sans nom de A arrive sous le nom affiché « Profil par défaut ».
+3. *Révisé le 2026-12-30* : B choisit entre un nouveau profil du même nom (présélectionné) et son profil courant, s'il n'est pas déjà synchronisé (voir « Choix du profil de destination » dans [plan.md](plan.md)). Le profil par défaut sans nom de A arrive sous le nom affiché « Profil par défaut ».
 4. Une collection se partage avec n'importe quel appareil appairé, **sans** que son profil soit synchronisé (annule la décision 7 de collections.md). Le profil cible sur B est celui de la source si ce profil est synchronisé vers B, sinon B le choisit.
 5. B garde le contrôle de son disque : une collection reçue reste « à configurer » tant qu'il n'a pas validé son profil cible et son dossier.
 
@@ -67,7 +67,7 @@ Remplace le bloc de droite, sans listes autour.
 ## 5. Technique
 
 - **Appairage sans profil** : il ne crée plus d'espace de synchronisation. Le moteur ne réclame plus de profils au démarrage du mode appairage.
-- **Partage de profil automatique** : cocher un profil pour un appareil crée l'espace chez A et l'offre à B ; B l'accepte d'office en créant un nouveau profil (nom, icône) puis démarre la synchro initiale. L'ancienne réponse « fusionner / ignorer » et son dialogue sont retirés. Décocher = « Arrêter de synchroniser ce profil avec X ».
+- **Partage de profil automatique** : cocher un profil pour un appareil crée l'espace chez A et l'offre à B ; B choisit où le recevoir (décision 3), puis la synchro initiale démarre. L'ancienne réponse « fusionner / ignorer » et son dialogue sont retirés. Décocher = « Arrêter de synchroniser ce profil avec X ».
 - **Collections liées à l'appareil** : le partage ne passe plus par l'espace du profil mais par la confiance de l'appareil ; l'offre mémorise le profil source (identifiant, nom). Chez B, l'offre est une entrée « à configurer » ; **Activer** crée la collection dans le profil choisi (profil éventuellement inactif) et démarre l'échange.
 - **Événements et commandes** : nouvelle commande de partage par appareil, activation d'une offre avec profil cible, événement « profil reçu » pour le toast. Les commandes obsolètes sont supprimées.
 - **Compatibilité** : le protocole reste en version 1 ; les nouveaux champs suivent la règle des octets de fin et du bit `features` déjà utilisés.

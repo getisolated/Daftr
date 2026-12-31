@@ -1,7 +1,7 @@
 //! État et boucle du thread de surveillance.
 
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
@@ -13,6 +13,7 @@ use domain::collection::{CollectionKind, CollectionNode, is_markdown_file, relat
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 
 use super::Command;
+use super::images::{DiskChange, changed_images};
 use super::search::{self, Snapshot};
 use crate::scan::scan_folder;
 
@@ -30,6 +31,7 @@ struct Watched {
     _watcher: Option<RecommendedWatcher>,
     deadline: Option<Instant>,
     changed: BTreeSet<String>,
+    changed_images: BTreeSet<String>,
 }
 
 pub(super) struct Worker {
@@ -82,7 +84,7 @@ impl Worker {
             Command::SetExcludes(excludes) => self.set_excludes(excludes),
             Command::Search { request_id, query } => self.search(request_id, query),
             Command::Graph { root } => self.graph(&root),
-            Command::FileEvent { root, paths } => self.note_changes(&root, &paths),
+            Command::FileEvent { root, change } => self.note_changes(&root, &change),
             Command::Stop => {}
         }
     }
@@ -98,6 +100,7 @@ impl Worker {
             _watcher: watcher,
             deadline: None,
             changed: BTreeSet::new(),
+            changed_images: BTreeSet::new(),
         };
 
         rescan(&mut entry, &self.excludes, self.sink.as_ref());
@@ -110,11 +113,10 @@ impl Worker {
         let commands = self.commands.clone();
         let owner = root.to_owned();
         let handler = move |event: notify::Result<notify::Event>| {
-            let paths = event.map(|event| event.paths).unwrap_or_default();
             // Le thread s'arrête avant ses surveillances : un envoi perdu n'a plus d'objet
             drop(commands.send(Command::FileEvent {
                 root: owner.clone(),
-                paths,
+                change: DiskChange::from(event),
             }));
         };
         let mode = match kind {
@@ -136,15 +138,21 @@ impl Worker {
         }
     }
 
-    fn note_changes(&mut self, root: &str, paths: &[PathBuf]) {
+    fn note_changes(&mut self, root: &str, change: &DiskChange) {
         let Some(entry) = self.watched.iter_mut().find(|entry| entry.root == root) else {
             return;
         };
-        let changed: Vec<String> = paths
+        let changed: Vec<String> = change
+            .paths
             .iter()
             .filter_map(|path| changed_markdown(entry, path))
             .collect();
         entry.changed.extend(changed);
+        // Une collection fichier ne sert aucune image
+        if entry.kind == CollectionKind::Folder {
+            let images = changed_images(Path::new(&entry.root), change, &self.excludes);
+            entry.changed_images.extend(images);
+        }
         entry.deadline = Some(Instant::now() + RESCAN_DELAY);
     }
 
@@ -160,6 +168,7 @@ impl Worker {
                 entry.deadline = None;
                 rescan(entry, &self.excludes, self.sink.as_ref());
                 publish_changed(entry, self.sink.as_ref());
+                publish_changed_images(entry, self.sink.as_ref());
             }
         }
     }
@@ -209,6 +218,19 @@ fn publish_changed(entry: &mut Watched, sink: &dyn CollectionEventSink) {
     }
     let paths = std::mem::take(&mut entry.changed).into_iter().collect();
     sink.publish(CollectionEvent::Changed {
+        root: entry.root.clone(),
+        paths,
+    });
+}
+
+fn publish_changed_images(entry: &mut Watched, sink: &dyn CollectionEventSink) {
+    if entry.changed_images.is_empty() {
+        return;
+    }
+    let paths = std::mem::take(&mut entry.changed_images)
+        .into_iter()
+        .collect();
+    sink.publish(CollectionEvent::ImagesChanged {
         root: entry.root.clone(),
         paths,
     });

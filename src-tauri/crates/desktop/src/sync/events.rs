@@ -7,7 +7,7 @@ use domain::uuid::Uuid;
 use presentation::events::{
     NOTES_CHANGED, SYNC_COLLECTION_CONFLICTS, SYNC_COLLECTION_OFFER, SYNC_COLLECTION_PROGRESS,
     SYNC_COLLECTION_STATE, SYNC_DEVICE_LINKED, SYNC_DEVICE_REMOVED, SYNC_INITIAL_DONE,
-    SYNC_NOTES_SYNCED, SYNC_PROFILE_RECEIVED, SYNC_PROGRESS, SYNC_STATUS,
+    SYNC_NOTES_SYNCED, SYNC_PROFILE_OFFERS, SYNC_PROFILE_RECEIVED, SYNC_PROGRESS, SYNC_STATUS,
 };
 use presentation::sync::SyncEventDto;
 use tauri::AppHandle;
@@ -39,6 +39,18 @@ impl WindowSyncEvents {
             match state.sync.pending_event(&added, &settings).await {
                 Ok(event) => emit_all(&app, SYNC_COLLECTION_OFFER, event),
                 Err(error) => tracing::debug!(?error, "entrées à configurer non relues"),
+            }
+        });
+    }
+
+    /// Les profils en attente d'un choix ont changé : la liste est relue hors du moteur, puis
+    /// envoyée aux fenêtres.
+    fn emit_profile_offers(&self) {
+        let app = self.app.clone();
+        tauri::async_runtime::spawn(async move {
+            match desktop(&app).sync.profile_offers().await {
+                Ok(offers) => emit_all(&app, SYNC_PROFILE_OFFERS, offers),
+                Err(error) => tracing::debug!(?error, "profils proposés non relus"),
             }
         });
     }
@@ -96,6 +108,7 @@ impl SyncEvents for WindowSyncEvents {
             SyncEventDto::InitialSyncDone(dto) => emit_all(&self.app, SYNC_INITIAL_DONE, dto),
             SyncEventDto::DeviceLinked(dto) => emit_all(&self.app, SYNC_DEVICE_LINKED, dto),
             SyncEventDto::DeviceRemoved(dto) => emit_all(&self.app, SYNC_DEVICE_REMOVED, dto),
+            SyncEventDto::ProfileOffersChanged => self.emit_profile_offers(),
             SyncEventDto::ProfileReceived(dto) => emit_all(&self.app, SYNC_PROFILE_RECEIVED, dto),
             SyncEventDto::CollectionOffered { device, offers } => {
                 let added = offers.iter().map(|offer| (device, offer.share)).collect();
