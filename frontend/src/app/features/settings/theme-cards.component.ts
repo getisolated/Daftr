@@ -27,7 +27,7 @@ import { SettingsService } from '../../core/services/settings.service';
   host: { role: 'radiogroup' },
   styles: [`
     :host { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 10px; padding-top: 6px; }
-    .theme { display: flex; flex-direction: column; gap: 7px; min-width: 0; padding: 0; border: none; background: none; color: var(--daftr-text); font: inherit; }
+    .theme { display: flex; flex-direction: column; align-items: stretch; gap: 7px; min-width: 0; padding: 0; border: none; background: none; color: var(--daftr-text); font: inherit; }
     .page { display: flex; height: 92px; overflow: hidden; border: 1px solid var(--daftr-border); border-radius: 12px; }
     .theme.active .page { border-color: var(--daftr-accent); box-shadow: 0 0 0 1.5px var(--daftr-accent); }
     .name { font-size: 12.5px; line-height: 1.25; text-align: center; }

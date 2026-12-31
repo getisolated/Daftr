@@ -1,3 +1,4 @@
+import { TEXT_SIZE_MAX_PERCENT, TEXT_SIZE_MIN_PERCENT, TEXT_SIZE_STEP_PERCENT } from '../../core/utils/mobile.util';
 import type { AppCapabilitiesDto } from '../../core/bindings/AppCapabilitiesDto';
 import { LANGUAGES } from '../../core/i18n/language.model';
 import { TranslationParams, Translator } from '../../core/i18n/translate';
@@ -8,7 +9,7 @@ import type { Platform } from '../../core/services/platform.service';
 import { ZOOM_MAX_PERCENT, ZOOM_MIN_PERCENT, ZOOM_STEP_PERCENT } from '../../core/utils/zoom.util';
 
 export type SettingControl =
-  | 'checkbox' | 'number' | 'select' | 'shortcut' | 'list' | 'mcpToken' | 'mcpConnection'
+  | 'checkbox' | 'number' | 'stepper' | 'select' | 'shortcut' | 'list' | 'mcpToken' | 'mcpConnection'
   | 'syncStatus' | 'syncDeviceName' | 'syncScreen' | 'receivedFolder';
 
 /** Option of a select setting: a translated `labelKey`, or a literal `label` that is never translated (a language named in itself). */
@@ -36,6 +37,8 @@ export interface SettingDefinition {
   platforms?: Platform[];
   /** What the platform must be able to do for the setting to make sense. */
   requires?: keyof AppCapabilitiesDto;
+  /** Only for a phone or a tablet. */
+  mobileOnly?: boolean;
   /** No effect with the layout of a phone. */
   wideOnly?: boolean;
   /** Shown but never reset from here: the value belongs to the main process, or the entry has no value of its own. */
@@ -115,6 +118,17 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
     control: 'checkbox',
   },
   {
+    key: 'textSizePercent',
+    mobileOnly: true,
+    categoryKey: 'settings.category.appearance',
+    titleKey: 'settings.textSizePercent.title',
+    descriptionKey: 'settings.textSizePercent.description',
+    control: 'stepper',
+    min: TEXT_SIZE_MIN_PERCENT,
+    max: TEXT_SIZE_MAX_PERCENT,
+    step: TEXT_SIZE_STEP_PERCENT,
+  },
+  {
     key: 'theme',
     categoryKey: 'settings.category.appearance',
     titleKey: 'settings.theme.title',
@@ -143,7 +157,7 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
   },
   {
     key: 'zoomPercent',
-    // A phone will change the size of its text instead: the zoom of the window does nothing there
+    // A phone changes the size of its texts instead (`textSizePercent`): the zoom of the window does nothing there
     requires: 'windowControls',
     categoryKey: 'settings.category.appearance',
     titleKey: 'settings.zoomPercent.title',
@@ -429,9 +443,15 @@ export function definitionsForPlatform(definitions: SettingDefinition[], platfor
   return definitions.filter(def => !def.platforms || def.platforms.includes(platform));
 }
 
-/** Definitions of what this device can do, without those that only act on a wide layout when it is `compact`. */
-export function definitionsForDevice(definitions: SettingDefinition[], can: AppCapabilitiesDto, compact: boolean): SettingDefinition[] {
-  return definitions.filter(def => (!def.requires || can[def.requires]) && !(compact && def.wideOnly));
+/** What the layout of the device tells: a phone or a tablet, and one page at a time. */
+export interface DeviceLayout {
+  mobile: boolean;
+  compact: boolean;
+}
+
+/** Definitions of what this device can do and that act on its layout. */
+export function definitionsForDevice(definitions: SettingDefinition[], can: AppCapabilitiesDto, { mobile, compact }: DeviceLayout): SettingDefinition[] {
+  return definitions.filter(def => (!def.requires || can[def.requires]) && !(compact && def.wideOnly) && !(def.mobileOnly && !mobile));
 }
 
 /** Case-insensitive match on the translated category, title, description or key; every word of the query must match. */

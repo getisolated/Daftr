@@ -6,8 +6,8 @@ use super::{
     AppSettings, FormattingBarMode, FormattingBarPosition, FormattingBarStyle, LineBreaks,
     MAX_RECEIVED_FOLDER_BYTES, MCP_MAX_PORT, MCP_MIN_PORT, OVERLAY_MAX_HEIGHT, OVERLAY_MAX_WIDTH,
     OVERLAY_MIN_HEIGHT, OVERLAY_MIN_WIDTH, RawPosition, RawSettings, SYNC_MAX_PORT, SYNC_MIN_PORT,
-    ShortcutMode, ThemeId, ThemeKind, ThemePreference, ZOOM_MAX_PERCENT, ZOOM_MIN_PERCENT,
-    is_mcp_token,
+    ShortcutMode, TEXT_SIZE_MAX_PERCENT, TEXT_SIZE_MIN_PERCENT, ThemeId, ThemeKind,
+    ThemePreference, ZOOM_MAX_PERCENT, ZOOM_MIN_PERCENT, is_mcp_token,
 };
 use crate::i18n::Language;
 use crate::overlay::Position;
@@ -101,6 +101,12 @@ fn apply_appearance(raw: &RawSettings, settings: &mut AppSettings) {
         ZOOM_MIN_PERCENT,
         ZOOM_MAX_PERCENT,
         settings.zoom_percent,
+    );
+    settings.text_size_percent = clamp_size(
+        raw.text_size_percent,
+        TEXT_SIZE_MIN_PERCENT,
+        TEXT_SIZE_MAX_PERCENT,
+        settings.text_size_percent,
     );
 }
 

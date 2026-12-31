@@ -3,9 +3,12 @@ package com.daftr.app
 import android.net.wifi.WifiManager
 import android.os.Bundle
 import android.view.View
+import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.Keep
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import kotlin.math.roundToInt
 
 class MainActivity : TauriActivity() {
   // Sans ce verrou, Android filtre les paquets multicast et mDNS ne reçoit rien
@@ -24,6 +27,13 @@ class MainActivity : TauriActivity() {
       view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
       WindowInsetsCompat.CONSUMED
     }
+  }
+
+  // Appelée depuis Rust (`main_window::apply_text_size`). Remplacer `textZoom` efface la taille choisie dans Android :
+  // elle est donc reprise ici
+  @Keep
+  fun setTextSize(webView: WebView, percent: Int) {
+    webView.settings.textZoom = (percent * resources.configuration.fontScale).roundToInt()
   }
 
   override fun onStart() {

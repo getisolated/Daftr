@@ -53,6 +53,8 @@ pub struct SettingsDto {
     pub preferred_light_theme: &'static str,
     /// Zoom de la fenêtre principale, en pourcentage.
     pub zoom_percent: u32,
+    /// Taille du texte sur téléphone, en pourcentage.
+    pub text_size_percent: u32,
     /// Mises à jour automatiques.
     pub auto_update: bool,
     /// Raccourcis internes modifiés.
@@ -126,6 +128,7 @@ impl From<&AppSettings> for SettingsDto {
             preferred_dark_theme: settings.preferred_dark_theme.as_str(),
             preferred_light_theme: settings.preferred_light_theme.as_str(),
             zoom_percent: settings.zoom_percent,
+            text_size_percent: settings.text_size_percent,
             auto_update: settings.auto_update,
             app_shortcuts: settings.app_shortcuts.iter().cloned().collect(),
             formatting_bar_enabled: settings.formatting_bar_enabled,

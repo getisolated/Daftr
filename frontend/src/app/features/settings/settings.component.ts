@@ -118,6 +118,14 @@ import {
                             (change)="onNumberChange(def, $event)"
                           />
                         }
+                        @case ('stepper') {
+                          <div class="description">{{ descriptionOf(def) }}</div>
+                          <div class="stepper" role="group" [attr.aria-label]="titleOf(def)">
+                            <button type="button" [disabled]="steppedValue(def, -1) === valueOf(def)" [attr.aria-label]="i18n.t('settings.modal.decrease')" (click)="step(def, -1)">−</button>
+                            <output aria-live="polite">{{ valueOf(def) }} %</output>
+                            <button type="button" [disabled]="steppedValue(def, 1) === valueOf(def)" [attr.aria-label]="i18n.t('settings.modal.increase')" (click)="step(def, 1)">+</button>
+                          </div>
+                        }
                         @case ('list') {
                           <div class="description">{{ descriptionOf(def) }}</div>
                           <input
@@ -196,9 +204,10 @@ export class SettingsComponent {
   private readonly platform = inject(PlatformService).platform;
   /** Settings that apply to this platform: the only ones shown, searched and counted. */
   private readonly can = inject(CapabilitiesService).can;
-  protected readonly compact = inject(ViewportService).compact;
+  private readonly viewport = inject(ViewportService);
+  protected readonly compact = this.viewport.compact;
   private readonly definitions = computed(() =>
-    definitionsForDevice(definitionsForPlatform(SETTING_DEFINITIONS, this.platform), this.can, this.compact()));
+    definitionsForDevice(definitionsForPlatform(SETTING_DEFINITIONS, this.platform), this.can, { mobile: this.viewport.mobile, compact: this.compact() }));
 
   @ViewChild('search') searchRef?: ElementRef<HTMLInputElement>;
   @ViewChild('list') listRef?: ElementRef<HTMLElement>;
@@ -354,6 +363,16 @@ export class SettingsComponent {
     if (input.value !== '' && Number.isFinite(value)) await this.save(def, value);
     // Re-sync with the value actually applied (the main process clamps to its bounds)
     input.value = String(this.valueOf(def));
+  }
+
+  /** Value one step away, within the bounds of the setting. */
+  protected steppedValue(def: SettingDefinition, direction: 1 | -1): number {
+    const next = Number(this.valueOf(def)) + direction * (def.step ?? 1);
+    return Math.min(def.max ?? next, Math.max(def.min ?? next, next));
+  }
+
+  protected async step(def: SettingDefinition, direction: 1 | -1): Promise<void> {
+    await this.save(def, this.steppedValue(def, direction));
   }
 
   async onListChange(def: SettingDefinition, event: Event): Promise<void> {

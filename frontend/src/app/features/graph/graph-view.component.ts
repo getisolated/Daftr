@@ -9,6 +9,8 @@ import {
 
 import { BacklinksService } from '../../core/services/backlinks.service';
 import { TabsService } from '../../core/services/tabs.service';
+import { SettingsService } from '../../core/services/settings.service';
+import { ViewportService } from '../../core/services/viewport.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { FileDocsService } from '../../core/services/file-docs.service';
 import { CollectionsService } from '../../core/services/collections.service';
@@ -61,6 +63,8 @@ const HIT_SLACK = 4;
 const TOUCH_HIT_SLACK = 18;
 const LABEL_MAX_LENGTH = 28;
 const LABEL_FONT_SIZE = 11;
+/** Room between a note and its name, in screen pixels. */
+const LABEL_GAP = 6.5;
 const LINK_CURVATURE = 0.12;
 const ARROW_SIZE = 6;
 /** Ticks run at once on the first layout, so the graph does not open as a ball exploding. */
@@ -132,6 +136,10 @@ export class GraphViewComponent implements OnDestroy {
   private readonly fileDocs = inject(FileDocsService);
   protected readonly collections = inject(CollectionsService);
   private readonly theme = inject(ThemeService);
+  private readonly settings = inject(SettingsService).settings;
+  private readonly mobile = inject(ViewportService).mobile;
+  /** The web view of a phone scales every text but the ones drawn on a canvas. */
+  private readonly labelFontSize = computed(() => LABEL_FONT_SIZE * (this.mobile ? this.settings().textSizePercent / 100 : 1));
 
   protected readonly graph = this.backlinks.graph;
   protected readonly hideOrphans = this.backlinks.hideOrphans;
@@ -200,6 +208,11 @@ export class GraphViewComponent implements OnDestroy {
       this.ready.set(true);
     });
 
+    effect(() => {
+      this.labelFontSize();
+      this.labelWidths.clear();
+      this.scheduleDraw();
+    });
     effect(() => {
       const graph = this.graph();
 
@@ -802,7 +815,7 @@ export class GraphViewComponent implements OnDestroy {
       .sort((a, b) => Number(isEmphasised(b)) - Number(isEmphasised(a)) || b.degree - a.degree);
     const kept: LabelBox[] = [];
 
-    ctx.font = `${LABEL_FONT_SIZE / this.view.k}px "Segoe UI", system-ui, sans-serif`;
+    ctx.font = `${this.labelFontSize() / this.view.k}px "Segoe UI", system-ui, sans-serif`;
 
     // Zoomed out, only the connected notes are named; the others fade in with the zoom
     const zoomAlpha = Math.min(Math.max((this.view.k - 0.5) / 0.4, 0), 1);
@@ -848,9 +861,9 @@ export class GraphViewComponent implements OnDestroy {
       this.labelWidths.set(title, width);
     }
     const halfWidth = (width / 2 + LABEL_PADDING) / k;
-    const halfHeight = (LABEL_FONT_SIZE / 2 + LABEL_PADDING) / k;
+    const halfHeight = (this.labelFontSize() / 2 + LABEL_PADDING) / k;
     const x = node.x ?? 0;
-    const y = (node.y ?? 0) + node.radius + 12 / k;
+    const y = (node.y ?? 0) + node.radius + (this.labelFontSize() / 2 + LABEL_GAP) / k;
 
     return { left: x - halfWidth, right: x + halfWidth, top: y - halfHeight, bottom: y + halfHeight };
   }
@@ -859,10 +872,10 @@ export class GraphViewComponent implements OnDestroy {
     const { k } = this.view;
     const title = this.labelTitle(node);
     const x = node.x ?? 0;
-    const y = (node.y ?? 0) + node.radius + 12 / k;
+    const y = (node.y ?? 0) + node.radius + (this.labelFontSize() / 2 + LABEL_GAP) / k;
 
     ctx.globalAlpha = visibility;
-    ctx.font = `${LABEL_FONT_SIZE / k}px "Segoe UI", system-ui, sans-serif`;
+    ctx.font = `${this.labelFontSize() / k}px "Segoe UI", system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';

@@ -215,12 +215,11 @@ La version mobile est dans `src-tauri/crates/desktop/tauri.android.conf.json`, �
 
 ### Taille du texte
 
-La [PR #105](https://github.com/getisolated/Daftr/pull/105) ajoute un zoom sur PC (`zoomPercent`). Sur mobile, le réglage doit changer la taille de la police, pas le zoom, et `set_zoom` est sans effet sous Android. Fusionnée le 2026-12-31 : sur mobile, le zoom n'est ni appliqué ni proposé dans les réglages. Reste à faire :
+Réglage propre au téléphone, décidé le 2026-12-31 : « Taille du texte » (`textSizePercent`, 80 à 150 %), dans Apparence. Le zoom du PC (`zoomPercent`, [PR #105](https://github.com/getisolated/Daftr/pull/105)) n'y est ni appliqué ni proposé.
 
-- libellé et description propres au mobile ;
-- piste à vérifier sur le téléphone : `text-size-adjust` en CSS ou `WebSettings.textZoom`, qui agrandissent le texte sans convertir toutes les tailles en `px`.
-
-À trancher : réutiliser `zoomPercent` ou créer un réglage distinct.
+- Appliqué par `WebSettings.textZoom` (`MainActivity.setTextSize`, appelé depuis `main_window.rs`), multiplié par la taille de police choisie dans Android. Les textes grossissent, l'interface garde ses dimensions.
+- Les noms du graphe, dessinés sur un canevas, suivent le réglage à part.
+- Écarté : `text-size-adjust` en CSS, sans effet dans la WebView 124.
 
 ### Tableaux
 

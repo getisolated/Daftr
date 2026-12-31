@@ -27,12 +27,12 @@ describe('previewLines', () => {
 });
 
 describe('definitionsForDevice', () => {
-  it('leaves every setting on a computer', () => {
-    expect(definitionsForDevice(SETTING_DEFINITIONS, every(true), false)).toEqual(SETTING_DEFINITIONS);
+  it('leaves every setting on a computer, except those of a phone', () => {
+    expect(definitionsForDevice(SETTING_DEFINITIONS, every(true), { mobile: false, compact: false })).toEqual(SETTING_DEFINITIONS.filter(def => !def.mobileOnly));
   });
 
   it('leaves out what a phone cannot do and what its layout ignores', () => {
-    const keys = definitionsForDevice(SETTING_DEFINITIONS, every(false), true).map(def => def.key);
+    const keys = definitionsForDevice(SETTING_DEFINITIONS, every(false), { mobile: true, compact: true }).map(def => def.key);
 
     expect(keys).toEqual(expect.arrayContaining(['language', 'theme', 'wordWrap', 'syncDeviceName']));
     for (const key of ['autoUpdate', 'launchAtStartup', 'mcpEnabled', 'globalShortcut', 'collectionsExclude', 'formattingBarPosition']) {

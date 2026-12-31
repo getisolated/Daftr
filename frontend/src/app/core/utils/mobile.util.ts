@@ -1,3 +1,8 @@
+/** Bounds of the `textSizePercent` setting: the main process clamps to the same ones (see `domain::settings`). */
+export const TEXT_SIZE_MIN_PERCENT = 80;
+export const TEXT_SIZE_MAX_PERCENT = 150;
+export const TEXT_SIZE_STEP_PERCENT = 10;
+
 /** Below this width a phone shows one page at a time; a tablet keeps the layout of the desktop. */
 export const COMPACT_MAX_WIDTH_PX = 719;
 

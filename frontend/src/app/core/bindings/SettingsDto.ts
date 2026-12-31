@@ -59,6 +59,10 @@ preferredLightTheme: string,
  */
 zoomPercent: number, 
 /**
+ * Taille du texte sur téléphone, en pourcentage.
+ */
+textSizePercent: number, 
+/**
  * Mises à jour automatiques.
  */
 autoUpdate: boolean, 

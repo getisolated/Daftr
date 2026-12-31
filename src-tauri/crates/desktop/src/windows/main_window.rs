@@ -56,8 +56,44 @@ pub fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let window =
         WebviewWindowBuilder::new(app, MAIN, WebviewUrl::App("index.html".into())).build()?;
     paint_theme_background(&window);
+    set_text_size(&window, &desktop(app).services.settings.current());
     Ok(window)
 }
+
+/// Applique la taille du texte des réglages.
+#[cfg(mobile)]
+pub fn apply_text_size(app: &AppHandle, settings: &AppSettings) {
+    if let Some(window) = app.get_webview_window(MAIN) {
+        set_text_size(&window, settings);
+    }
+}
+
+/// La vue web agrandit les textes sans toucher aux dimensions de l'interface.
+#[cfg(target_os = "android")]
+fn set_text_size(window: &WebviewWindow, settings: &AppSettings) {
+    let percent = i32::try_from(settings.text_size_percent).unwrap_or(100);
+    let sent = window.with_webview(move |webview| {
+        webview.jni_handle().exec(move |env, activity, webview| {
+            let result = env.call_method(
+                activity,
+                "setTextSize",
+                "(Landroid/webkit/WebView;I)V",
+                &[webview.into(), percent.into()],
+            );
+            if let Err(error) = result {
+                // Une exception Java laissée en attente ferait échouer l'appel suivant
+                let _ = env.exception_clear();
+                tracing::warn!(%error, "taille du texte non appliquée");
+            }
+        });
+    });
+    if let Err(error) = sent {
+        tracing::warn!(%error, "taille du texte non transmise");
+    }
+}
+
+#[cfg(all(mobile, not(target_os = "android")))]
+fn set_text_size(_window: &WebviewWindow, _settings: &AppSettings) {}
 
 /// Sans décorations : la barre d'onglets dessine les boutons de la fenêtre.
 #[cfg(all(desktop, not(target_os = "macos")))]

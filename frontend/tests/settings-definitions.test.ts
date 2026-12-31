@@ -3,7 +3,7 @@ import { APP_SHORTCUTS } from '../src/app/core/models/app-shortcuts.model';
 import { DEFAULT_SETTINGS } from '../src/app/core/models/settings.model';
 import { translate } from '../src/app/core/i18n/translate';
 import { Translator } from '../src/app/core/i18n/translate';
-import { SETTING_DEFINITIONS, definitionsForPlatform, filterSettings, groupByCategory, settingOptions, settingTitle } from '../src/app/features/settings/settings-definitions';
+import { SETTING_DEFINITIONS, definitionsForDevice, definitionsForPlatform, filterSettings, groupByCategory, settingOptions, settingTitle } from '../src/app/features/settings/settings-definitions';
 
 const en: Translator = (key, params) => translate('en', key, params);
 const fr: Translator = (key, params) => translate('fr', key, params);
@@ -84,5 +84,23 @@ describe('SETTING_DEFINITIONS', () => {
   it('lists every rebindable shortcut', () => {
     const ids = SETTING_DEFINITIONS.filter(d => d.shortcutId).map(d => d.shortcutId);
     expect(ids).toEqual(APP_SHORTCUTS.map(s => s.id));
+  });
+});
+
+describe('definitionsForDevice', () => {
+  const everything = { collections: true, export: true, updates: true, quickNote: true, launchAtStartup: true, mcp: true, windowControls: true };
+  const keys = (can: typeof everything, layout: { mobile: boolean; compact: boolean }): string[] =>
+    definitionsForDevice(SETTING_DEFINITIONS, can, layout).map(def => def.key);
+
+  it('has the zoom of the window on a computer, the size of the texts on a phone', () => {
+    const computer = keys(everything, { mobile: false, compact: false });
+    const phone = keys({ ...everything, windowControls: false }, { mobile: true, compact: true });
+
+    expect([computer.includes('zoomPercent'), computer.includes('textSizePercent')]).toEqual([true, false]);
+    expect([phone.includes('zoomPercent'), phone.includes('textSizePercent')]).toEqual([false, true]);
+  });
+
+  it('keeps the size of the texts on a phone turned on its side', () => {
+    expect(keys({ ...everything, windowControls: false }, { mobile: true, compact: false })).toContain('textSizePercent');
   });
 });

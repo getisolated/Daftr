@@ -4,8 +4,9 @@ use app::settings::SettingsChange;
 use tauri::AppHandle;
 
 use crate::state::desktop;
+use crate::windows::main_window;
 #[cfg(desktop)]
-use crate::windows::{main_window, overlay};
+use crate::windows::overlay;
 use crate::{mcp, sync};
 #[cfg(desktop)]
 use crate::{startup, tray, updater};
@@ -20,6 +21,10 @@ pub fn apply(app: &AppHandle, change: &SettingsChange) {
     #[cfg(desktop)]
     if change.zoom_changed() {
         main_window::apply_zoom(app, &change.after);
+    }
+    #[cfg(mobile)]
+    if change.text_size_changed() {
+        main_window::apply_text_size(app, &change.after);
     }
     #[cfg(desktop)]
     if change.launch_at_startup_changed() {
