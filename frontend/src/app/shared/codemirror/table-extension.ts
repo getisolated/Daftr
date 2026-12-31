@@ -588,6 +588,9 @@ const tableTheme = EditorView.baseTheme({
     verticalAlign: 'top',
     minWidth: '3ch',
     height: '1.4em',
+    // The editor lets text break anywhere, which shrinks a column below its longest word: the table scrolls instead
+    overflowWrap: 'break-word',
+    wordBreak: 'normal',
   },
   '.cm-md-table th': {
     background: 'var(--daftr-bg-chip)',
