@@ -4,6 +4,7 @@
 
 mod client;
 pub mod crypto;
+pub mod engine;
 mod error;
 mod sync;
 mod tls;

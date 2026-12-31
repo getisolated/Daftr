@@ -68,8 +68,9 @@ impl CloudSession {
             session.refresh_keys().await?;
         }
         let epoch = created.epoch;
+        let server = session.client.server().to_string();
         blocking(store, move |store| {
-            store.join_cloud(vault.as_bytes(), &epoch)
+            store.join_cloud(vault.as_bytes(), &server, &epoch)
         })
         .await?;
         Ok(session)
@@ -158,7 +159,7 @@ async fn read_keys(
 }
 
 /// Accès au stockage hors des threads du réseau.
-async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
     store: &Arc<dyn CloudStore>,
     work: impl FnOnce(&dyn CloudStore) -> app::AppResult<T> + Send + 'static,
 ) -> Result<T> {

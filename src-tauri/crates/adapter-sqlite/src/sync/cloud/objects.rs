@@ -8,6 +8,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 pub(crate) const CLOUD_TABLES: &str = "
     CREATE TABLE IF NOT EXISTS cloud_vaults (
       id BLOB PRIMARY KEY,
+      server TEXT NOT NULL,
       epoch TEXT NOT NULL,
       cursor INTEGER NOT NULL DEFAULT 0
     );
@@ -44,28 +45,40 @@ pub(super) struct Known {
 
 pub(super) fn vault(connection: &Connection) -> rusqlite::Result<Option<CloudVault>> {
     connection
-        .prepare_cached("SELECT id, epoch, cursor FROM cloud_vaults LIMIT 1")?
+        .prepare_cached("SELECT id, server, epoch, cursor FROM cloud_vaults LIMIT 1")?
         .query_row([], |row| {
             Ok(CloudVault {
                 id: row.get(0)?,
-                epoch: row.get(1)?,
-                cursor: unsigned(row.get(2)?),
+                server: row.get(1)?,
+                epoch: row.get(2)?,
+                cursor: unsigned(row.get(3)?),
             })
         })
         .optional()
 }
 
 /// Remplace le coffre du profil ; les objets d'un autre coffre sont oubliés.
-pub(super) fn join(connection: &Connection, id: &[u8; 16], epoch: &str) -> rusqlite::Result<()> {
+pub(super) fn join(
+    connection: &Connection,
+    id: &[u8; 16],
+    server: &str,
+    epoch: &str,
+) -> rusqlite::Result<()> {
     match vault(connection)? {
-        Some(known) if known.id == *id && known.epoch == epoch => return Ok(()),
-        Some(known) if known.id == *id => return restart(connection, epoch),
-        _ => forget(connection)?,
+        Some(known) if known.id == *id => {
+            connection.execute("UPDATE cloud_vaults SET server = ?", [server])?;
+            if known.epoch != epoch {
+                restart(connection, epoch)?;
+            }
+        }
+        _ => {
+            forget(connection)?;
+            connection.execute(
+                "INSERT INTO cloud_vaults (id, server, epoch) VALUES (?, ?, ?)",
+                params![id, server, epoch],
+            )?;
+        }
     }
-    connection.execute(
-        "INSERT INTO cloud_vaults (id, epoch) VALUES (?, ?)",
-        params![id, epoch],
-    )?;
     Ok(())
 }
 

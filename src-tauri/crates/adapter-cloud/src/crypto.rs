@@ -29,13 +29,13 @@ use crate::error::CryptoError;
 /// Clé de 32 octets, effacée de la mémoire à l'abandon.
 type Key = Zeroizing<[u8; 32]>;
 
-fn random<const N: usize>() -> Result<[u8; N], CryptoError> {
+pub(crate) fn random<const N: usize>() -> Result<[u8; N], CryptoError> {
     let mut bytes = [0_u8; N];
     getrandom::fill(&mut bytes).map_err(|_| CryptoError::Random)?;
     Ok(bytes)
 }
 
-fn random_key() -> Result<Key, CryptoError> {
+pub(crate) fn random_key() -> Result<Key, CryptoError> {
     let mut key = Key::default();
     getrandom::fill(key.as_mut_slice()).map_err(|_| CryptoError::Random)?;
     Ok(key)

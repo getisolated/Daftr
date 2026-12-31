@@ -65,6 +65,31 @@ pub fn read_has_shares(path: &Path) -> AppResult<bool> {
         .map_err(storage)
 }
 
+/// La base `path` est branchée sur un serveur cloud, lue comme [`read_has_shares`].
+pub fn read_has_cloud(path: &Path) -> AppResult<bool> {
+    if !path.is_file() {
+        return Ok(false);
+    }
+    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let connection = Connection::open_with_flags(path, flags).map_err(storage)?;
+    if !has_table(&connection, "cloud_vaults").map_err(storage)? {
+        return Ok(false);
+    }
+    connection
+        .query_row("SELECT EXISTS (SELECT 1 FROM cloud_vaults)", [], |row| {
+            row.get(0)
+        })
+        .map_err(storage)
+}
+
+fn has_table(connection: &Connection, name: &str) -> rusqlite::Result<bool> {
+    connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?)",
+        [name],
+        |row| row.get(0),
+    )
+}
+
 fn has_sync_state(connection: &Connection) -> rusqlite::Result<bool> {
     connection.query_row(
         "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sync_state')",

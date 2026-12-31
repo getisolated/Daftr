@@ -14,6 +14,8 @@ pub type CloudObjectId = [u8; 32];
 pub struct CloudVault {
     /// Identifiant du coffre.
     pub id: [u8; 16],
+    /// Adresse du serveur.
+    pub server: String,
     /// Valeur du serveur qui change après une restauration.
     pub epoch: String,
     /// Dernier `rev` reçu.
@@ -115,9 +117,9 @@ impl CloudApplied {
 pub trait CloudStore: Send + Sync {
     /// Le coffre du profil, `None` sans cloud.
     fn cloud_vault(&self) -> AppResult<Option<CloudVault>>;
-    /// Branche le profil sur un coffre et crée le dossier Cloud. Un autre coffre que le
+    /// Branche le profil sur un coffre de `server` et crée le dossier Cloud. Un autre coffre que le
     /// précédent repart de zéro : tout sera reçu, puis tout ce qui manque envoyé.
-    fn join_cloud(&self, vault: &[u8; 16], epoch: &str) -> AppResult<()>;
+    fn join_cloud(&self, vault: &[u8; 16], server: &str, epoch: &str) -> AppResult<()>;
     /// Débranche le profil. Le dossier Cloud et ses notes restent, sans être envoyés.
     fn leave_cloud(&self) -> AppResult<()>;
     /// Reprend la réception depuis le début (serveur restauré, objets illisibles), en

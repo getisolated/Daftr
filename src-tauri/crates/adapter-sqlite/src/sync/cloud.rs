@@ -28,10 +28,10 @@ impl CloudStore for SqliteStore {
         objects::vault(&self.connection()).map_err(storage)
     }
 
-    fn join_cloud(&self, vault: &[u8; 16], epoch: &str) -> AppResult<()> {
+    fn join_cloud(&self, vault: &[u8; 16], server: &str, epoch: &str) -> AppResult<()> {
         let device = self.device()?;
         self.transaction(|transaction| {
-            objects::join(transaction, vault, epoch).map_err(storage)?;
+            objects::join(transaction, vault, server, epoch).map_err(storage)?;
             tree::ensure(transaction, &remote::client(transaction, device)?)
         })
     }

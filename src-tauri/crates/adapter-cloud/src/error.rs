@@ -5,6 +5,8 @@ use std::time::Duration;
 
 use cloud_protocol::ErrorCode;
 
+use crate::crypto::PairingUriError;
+
 /// Échec d'un échange avec le serveur, ou du chiffrement.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -34,6 +36,21 @@ pub enum Error {
     /// Le profil n'est pas branché sur un coffre.
     #[error("profile without cloud")]
     NotJoined,
+    /// Le profil est déjà branché sur un coffre.
+    #[error("profile already in the cloud")]
+    AlreadyJoined,
+    /// Jeton ou clé de récupération absents du coffre à secrets de cet appareil.
+    #[error("cloud secrets missing on this device")]
+    MissingSecret,
+    /// Aucun coffre de ce compte ne s'ouvre avec cette clé de récupération.
+    #[error("no vault for this recovery key")]
+    UnknownRecoveryKey,
+    /// QR code ou lien de liaison refusé.
+    #[error(transparent)]
+    Link(#[from] PairingUriError),
+    /// Liaison terminée sans succès.
+    #[error("device link ended: {0:?}")]
+    LinkEnded(LinkEnd),
 }
 
 impl Error {
@@ -44,13 +61,65 @@ impl Error {
             Self::Refused { code, .. } => {
                 matches!(code, ErrorCode::RateLimited | ErrorCode::Internal)
             }
-            Self::Tls(_) | Self::Crypto(_) | Self::Storage(_) | Self::NotJoined => false,
+            _ => false,
+        }
+    }
+
+    /// Clé stable de la cause, traduite par l'interface.
+    pub fn reason(&self) -> &'static str {
+        match self {
+            Self::Unreachable(_) => "unreachable",
+            Self::Tls(_) => "tls",
+            Self::Refused { code, .. } => refusal(*code),
+            Self::Unexpected(_) => "incompatible_server",
+            Self::Crypto(_) => "wrong_recovery_key",
+            Self::Storage(_) => "storage_failed",
+            Self::NotJoined => "not_joined",
+            Self::AlreadyJoined => "already_joined",
+            Self::MissingSecret => "missing_secret",
+            Self::UnknownRecoveryKey => "unknown_recovery_key",
+            Self::Link(PairingUriError::Newer) => "newer_link",
+            Self::Link(_) => "invalid_link",
+            Self::LinkEnded(end) => end.reason(),
         }
     }
 
     /// L'accès a été révoqué par l'hôte : seul cas qui efface le cache d'une note reçue.
     pub fn is_revoked(&self) -> bool {
         matches!(self, Self::Refused { code, .. } if *code == ErrorCode::Revoked)
+    }
+}
+
+/// Fin d'une liaison sans succès.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LinkEnd {
+    /// Le propriétaire a refusé.
+    Refused,
+    /// Un autre appareil a fait une demande avec le même QR code.
+    Contested,
+    /// Délai dépassé, ou lien déjà utilisé.
+    Expired,
+}
+
+impl LinkEnd {
+    fn reason(self) -> &'static str {
+        match self {
+            Self::Refused => "link_refused",
+            Self::Contested => "link_contested",
+            Self::Expired => "link_expired",
+        }
+    }
+}
+
+fn refusal(code: ErrorCode) -> &'static str {
+    match code {
+        ErrorCode::Unauthorized | ErrorCode::Revoked => "unauthorized",
+        ErrorCode::Forbidden => "forbidden",
+        ErrorCode::NotFound => "not_found",
+        ErrorCode::RateLimited => "rate_limited",
+        ErrorCode::QuotaExceeded => "quota_exceeded",
+        ErrorCode::Internal => "server_failed",
+        _ => "refused",
     }
 }
 
