@@ -35,8 +35,8 @@ export const FR_EDITOR: Record<keyof typeof EN_EDITOR, string> = {
   'editor.menu.table.alignRight': 'Aligner la colonne à droite',
 
   // Boutons « + » autour d’un tableau
-  'editor.table.addRow': 'Ajouter une ligne',
-  'editor.table.addColumn': 'Ajouter une colonne',
+  'editor.table.insertRowHere': 'Insérer une ligne ici',
+  'editor.table.insertColumnHere': 'Insérer une colonne ici',
 
   // Menu copier / exporter (notes et dossiers)
   'editor.export.exportAs': 'Exporter au format',

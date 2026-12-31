@@ -47,6 +47,7 @@ import {
   DEFAULT_OCCURRENCE_OPTIONS, OccurrenceOptions, occurrenceSelection, selectAllMatches, selectNextMatch,
 } from '../../shared/codemirror/occurrence-selection';
 import { TableAction, applyTableAction, describeTableAtCursor, formatTableAtCursor, tableExtensions } from '../../shared/codemirror/table-extension';
+import { tableInsertButtons } from '../../shared/codemirror/table-insert-buttons';
 import { NotesService } from '../../core/services/notes.service';
 import { LinkRenameService } from '../../core/services/link-rename.service';
 import { SettingsService } from '../../core/services/settings.service';
@@ -817,6 +818,7 @@ export class EditorComponent implements OnDestroy, OnChanges {
       markdownDecorationPlugin,
       ...slashCommandExtensions,
       ...tableExtensions,
+      tableInsertButtons,
       noteLinkCompletion({
         notes: () => this.notes.notes().filter(n => !n.tags.includes(QUICK_NOTE_TAG)),
         folders: () => this.folders.folders(),

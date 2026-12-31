@@ -6,12 +6,11 @@ import {
   parseTable, removeColumn, removeRow, serializeTable, tsvToMarkdownTable,
 } from './markdown-table';
 import { isInCodeBlock } from './slash-commands';
-import { translatorOf } from './translator';
 import { EXTERNAL_URL, ExternalLinkWidget } from './markdown-widgets';
 
 // ─── Table detection ─────────────────────────────────────────────────────────
 
-interface TableRange {
+export interface TableRange {
   from: number;
   to: number;
   text: string;
@@ -22,7 +21,7 @@ export type TableAction =
   | 'moveRowUp' | 'moveRowDown' | 'moveColumnLeft' | 'moveColumnRight'
   | 'alignLeft' | 'alignCenter' | 'alignRight';
 
-/** What a "+" button adds. */
+/** What a "+" button inserts. */
 export type TableAxis = 'row' | 'column';
 
 export interface TableCursorInfo {
@@ -76,7 +75,7 @@ function findTables(state: EditorState): TableRange[] {
   return tables;
 }
 
-function tableAtPos(state: EditorState, pos: number): TableRange | null {
+export function tableAtPos(state: EditorState, pos: number): TableRange | null {
   return findTables(state).find(table => pos >= table.from && pos <= table.to) ?? null;
 }
 
@@ -170,22 +169,22 @@ export function canMoveInTable({ row, col, rowCount, columnCount }: TableCursorI
 }
 
 /**
- * Adds an empty row (column) at the end of the table at `pos`. A table shown as markdown gets the caret in the new
- * cell; a rendered one stays rendered, so that several rows can be added in a row.
+ * Inserts an empty row (column) in the table at `pos`, before the body row (column) `index`; their count appends. A table
+ * shown as markdown gets the caret in the new cell; a rendered one stays rendered, so that several can be added in a row.
  */
-export function growTable(view: EditorView, pos: number, axis: TableAxis): boolean {
+export function insertInTable(view: EditorView, pos: number, axis: TableAxis, index: number): boolean {
   const { state } = view;
   const table = tableAtPos(state, pos);
   const model = table ? parseTable(table.text)?.model : null;
 
-  if (!table || !model || !canGrowTables(state)) {
+  if (!table || !model || !canInsertInTables(state)) {
     return false;
   }
 
-  const grown = axis === 'row' ? insertRow(model, model.rows.length) : insertColumn(model, model.header.length);
+  const grown = axis === 'row' ? insertRow(model, index) : insertColumn(model, index);
 
   if (selectionTouches(state, table)) {
-    commitTable(view, table, grown, axis === 'row' ? grown.rows.length : 0, axis === 'row' ? 0 : model.header.length);
+    commitTable(view, table, grown, axis === 'row' ? index + 1 : 0, axis === 'row' ? 0 : index);
   } else {
     view.dispatch({ changes: { from: table.from, to: table.to, insert: serializeTable(grown).text }, userEvent: 'input' });
   }
@@ -344,61 +343,13 @@ function renderInline(parent: Node, text: string): void {
 
 // ─── Widgets ─────────────────────────────────────────────────────────────────
 
-/** "+" button adding a row (column) at the end of the table holding `anchor`. */
-function buildAddButton(view: EditorView, axis: TableAxis, anchor: HTMLElement): HTMLButtonElement {
-  const button = document.createElement('button');
-  const label = translatorOf(view.state)(axis === 'row' ? 'editor.table.addRow' : 'editor.table.addColumn');
-
-  button.type = 'button';
-  button.className = `cm-md-table-add cm-md-table-add-${axis}`;
-  button.textContent = '+';
-  button.title = label;
-  button.setAttribute('aria-label', label);
-  // Keeps the editor focus and its selection
-  button.addEventListener('mousedown', event => event.preventDefault());
-  button.addEventListener('click', () => growTable(view, view.posAtDOM(anchor), axis));
-
-  return button;
-}
-
-/** "+" buttons of a table shown as markdown: after its header line (column) and under its last line (row). */
-class TableAddWidget extends WidgetType {
-  constructor(private readonly axis: TableAxis, private readonly width: number) {
-    super();
-  }
-
-  override eq(other: TableAddWidget): boolean {
-    return other.axis === this.axis && other.width === this.width;
-  }
-
-  override ignoreEvent(): boolean {
-    return true;
-  }
-
-  override toDOM(view: EditorView): HTMLElement {
-    const wrap = document.createElement(this.axis === 'row' ? 'div' : 'span');
-
-    wrap.className = `cm-md-table-source-add cm-md-table-source-add-${this.axis}`;
-
-    const button = buildAddButton(view, this.axis, wrap);
-
-    if (this.axis === 'row') {
-      button.style.width = `${this.width}ch`;
-    }
-
-    wrap.appendChild(button);
-
-    return wrap;
-  }
-}
-
 class TableWidget extends WidgetType {
-  constructor(private readonly text: string, private readonly editable: boolean) {
+  constructor(private readonly text: string) {
     super();
   }
 
   override eq(other: TableWidget): boolean {
-    return other.text === this.text && other.editable === this.editable;
+    return other.text === this.text;
   }
 
   override ignoreEvent(): boolean {
@@ -428,16 +379,7 @@ class TableWidget extends WidgetType {
       row.forEach((cell, col) => tr.appendChild(this.buildCell('td', cell, index + 1, col, parsed.model.align[col]!)));
     });
 
-    const grid = document.createElement('div');
-
-    grid.className = 'cm-md-table-grid';
-    grid.appendChild(table);
-
-    if (this.editable) {
-      grid.append(buildAddButton(view, 'column', wrap), buildAddButton(view, 'row', wrap));
-    }
-
-    wrap.appendChild(grid);
+    wrap.appendChild(table);
 
     // Clicking a cell reveals the raw markdown with the caret in that cell
     wrap.addEventListener('mousedown', (event) => {
@@ -500,18 +442,17 @@ function selectionTouches(state: EditorState, table: TableRange): boolean {
 }
 
 /** No "+" buttons on a read-only document, nor on the quick notes while none is edited (`editable` is then off). */
-function canGrowTables(state: EditorState): boolean {
+export function canInsertInTables(state: EditorState): boolean {
   return !state.readOnly && state.facet(EditorView.editable);
 }
 
 function buildTableDecorations(state: EditorState): DecorationSet {
   const decorations: Range<Decoration>[] = [];
   const lineDecoration = Decoration.line({ class: 'cm-md-table-line' });
-  const growable = canGrowTables(state);
 
   for (const table of findTables(state)) {
     if (!selectionTouches(state, table)) {
-      decorations.push(Decoration.replace({ widget: new TableWidget(table.text, growable), block: true }).range(table.from, table.to));
+      decorations.push(Decoration.replace({ widget: new TableWidget(table.text), block: true }).range(table.from, table.to));
       continue;
     }
 
@@ -520,15 +461,6 @@ function buildTableDecorations(state: EditorState): DecorationSet {
 
     for (let number = state.doc.lineAt(table.from).number; number <= lastLine; number++) {
       decorations.push(lineDecoration.range(state.doc.line(number).from));
-    }
-
-    if (growable) {
-      const header = state.doc.lineAt(table.from);
-
-      decorations.push(
-        Decoration.widget({ widget: new TableAddWidget('column', 0), side: 1 }).range(header.to),
-        Decoration.widget({ widget: new TableAddWidget('row', header.length), block: true, side: 1 }).range(table.to),
-      );
     }
   }
 
@@ -539,7 +471,7 @@ function buildTableDecorations(state: EditorState): DecorationSet {
 const tableDecorations = StateField.define<DecorationSet>({
   create: buildTableDecorations,
   update(decorations, tr) {
-    if (tr.docChanged || tr.selection || canGrowTables(tr.startState) !== canGrowTables(tr.state) || syntaxTree(tr.state) !== syntaxTree(tr.startState)) {
+    if (tr.docChanged || tr.selection || syntaxTree(tr.state) !== syntaxTree(tr.startState)) {
       return buildTableDecorations(tr.state);
     }
 
@@ -661,57 +593,6 @@ const tableTheme = EditorView.baseTheme({
     background: 'var(--daftr-bg-chip)',
     fontWeight: '600',
     color: 'var(--daftr-text-strong)',
-  },
-  '.cm-md-table-grid': {
-    display: 'grid',
-    gridTemplateColumns: 'auto auto',
-    justifyContent: 'start',
-    gap: '3px',
-    width: 'fit-content',
-  },
-  '.cm-md-table-add': {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    boxSizing: 'border-box',
-    padding: '0',
-    border: '1px solid var(--daftr-border)',
-    borderRadius: '3px',
-    background: 'transparent',
-    color: 'var(--daftr-text-dimmed)',
-    fontFamily: 'inherit',
-    fontSize: '13px',
-    lineHeight: '1',
-    cursor: 'pointer',
-    opacity: '0',
-    transition: 'opacity 0.12s',
-  },
-  '.cm-md-table-add-column': { width: '18px' },
-  '.cm-md-table-add-row': { height: '18px' },
-  // Hidden until the pointer is over the table; always there while its markdown is edited
-  '.cm-md-table-wrap:hover .cm-md-table-add, .cm-md-table-add:focus-visible, .cm-md-table-source-add .cm-md-table-add': { opacity: '1' },
-  '.cm-md-table-add:hover': {
-    background: 'rgba(var(--daftr-hover-rgb), 0.08)',
-    color: 'var(--daftr-text-strong)',
-  },
-  '.cm-md-table-source-add-column .cm-md-table-add': {
-    display: 'inline-flex',
-    height: '18px',
-    marginLeft: '6px',
-    verticalAlign: 'middle',
-  },
-  '.cm-md-table-source-add-row': {
-    // Padding, not margin (see above); same font as the lines, for the button to be as wide as them
-    padding: '3px 0',
-    fontFamily: 'var(--daftr-font-mono)',
-    fontSize: '0.92em',
-  },
-  '.cm-md-table-source-add-row .cm-md-table-add': { maxWidth: '100%', fontSize: 'inherit' },
-  // No hover on a touch screen, and a finger needs more room
-  '@media (hover: none)': {
-    '.cm-md-table-add': { opacity: '1' },
-    '.cm-md-table-add-column': { width: '32px' },
-    '.cm-md-table-add-row': { height: '32px' },
   },
   '.cm-md-table-line': {
     fontFamily: 'var(--daftr-font-mono)',

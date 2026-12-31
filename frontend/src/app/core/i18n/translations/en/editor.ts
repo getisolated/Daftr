@@ -33,8 +33,8 @@ export const EN_EDITOR = {
   'editor.menu.table.alignRight': 'Align column right',
 
   // "+" buttons around a table
-  'editor.table.addRow': 'Add a row',
-  'editor.table.addColumn': 'Add a column',
+  'editor.table.insertRowHere': 'Insert a row here',
+  'editor.table.insertColumnHere': 'Insert a column here',
 
   // Copy / export menu (notes and folders)
   'editor.export.exportAs': 'Export as',

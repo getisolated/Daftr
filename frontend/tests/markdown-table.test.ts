@@ -7,8 +7,9 @@ import {
   serializeTable, tsvToMarkdownTable,
 } from '../src/app/shared/codemirror/markdown-table';
 import {
-  TableAction, applyTableAction, describeTableAtCursor, formatTableAtCursor, growTable, moveToCell,
+  TableAction, applyTableAction, describeTableAtCursor, formatTableAtCursor, insertInTable, moveToCell,
 } from '../src/app/shared/codemirror/table-extension';
+import { insertButtonPlacements } from '../src/app/shared/codemirror/table-insert-buttons';
 import { tableMenu } from '../src/app/core/utils/table-menu.util';
 
 const SAMPLE = [
@@ -215,23 +216,23 @@ describe('table actions on the editor', () => {
     expect(view.state.doc.toString()).toBe(doc);
   });
 
-  it('grows a rendered table without moving the caret into it', () => {
+  it('inserts between the rows and columns of a rendered table without moving the caret into it', () => {
     const view = createView('text\n\n| a | b |\n|---|---|\n| c | d |\n\nend', 1);
 
-    expect(growTable(view, 6, 'row')).toBe(true);
-    expect(growTable(view, 6, 'column')).toBe(true);
+    expect(insertInTable(view, 6, 'row', 0)).toBe(true);
+    expect(insertInTable(view, 6, 'column', 1)).toBe(true);
     expect(view.state.doc.toString()).toBe([
-      'text', '', '| a   | b   |     |', '|-----|-----|-----|', '| c   | d   |     |', '|     |     |     |', '', 'end',
+      'text', '', '| a   |     | b   |', '|-----|-----|-----|', '|     |     |     |', '| c   |     | d   |', '', 'end',
     ].join('\n'));
     expect(view.state.selection.main.head).toBe(1);
   });
 
-  it('grows the table being edited and puts the caret in the new cell', () => {
+  it('appends to the table being edited and puts the caret in the new cell', () => {
     const view = createView('| a | b |\n|---|---|\n| c | d |', 2);
 
-    growTable(view, 0, 'row');
+    insertInTable(view, 0, 'row', 1);
     expect(describeTableAtCursor(view.state)).toMatchObject({ row: 2, col: 0, rowCount: 3 });
-    growTable(view, 0, 'column');
+    insertInTable(view, 0, 'column', 2);
     expect(describeTableAtCursor(view.state)).toMatchObject({ row: 0, col: 2, columnCount: 3 });
   });
 
@@ -271,5 +272,34 @@ describe('spreadsheet paste', () => {
     expect(tsvToMarkdownTable('no tab here')).toBeNull();
     expect(tsvToMarkdownTable('one\ttwo')).toBeNull();
     expect(tsvToMarkdownTable('a\tb\nc')).toBeNull();
+  });
+});
+
+describe('insert buttons', () => {
+  const visible = { left: 100, right: 500, top: 0, bottom: 300 };
+  const cell = { row: 2, col: 1, left: { x: 150, y: 60 }, right: { x: 250, y: 60 }, top: 50, bottom: 70, visible };
+
+  it('puts one on each edge of the cell', () => {
+    expect(insertButtonPlacements(cell)).toEqual([
+      { axis: 'column', index: 1, x: 150, y: 60 },
+      { axis: 'column', index: 2, x: 250, y: 60 },
+      { axis: 'row', index: 2, x: 200, y: 70 },
+      { axis: 'row', index: 1, x: 200, y: 50 },
+    ]);
+  });
+
+  it('has none above the header', () => {
+    expect(insertButtonPlacements({ ...cell, row: 0 }).filter(({ axis }) => axis === 'row')).toEqual([
+      { axis: 'row', index: 0, x: 200, y: 70 },
+    ]);
+  });
+
+  it('centers on the visible part of a cell wider than the editor and drops the edges out of view', () => {
+    const wide = { ...cell, left: { x: -400, y: 60 }, right: { x: 2000, y: 60 } };
+
+    expect(insertButtonPlacements(wide)).toEqual([
+      { axis: 'row', index: 2, x: 300, y: 70 },
+      { axis: 'row', index: 1, x: 300, y: 50 },
+    ]);
   });
 });
