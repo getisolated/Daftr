@@ -225,12 +225,13 @@ La [PR #105](https://github.com/getisolated/Daftr/pull/105) ajoute un zoom sur P
 
 ### Tableaux
 
-Sur mobile, l'appui long sur une cellule d'un tableau affiché ouvre le menu du clic droit sur PC. La [PR #106](https://github.com/getisolated/Daftr/pull/106) complète ce menu (déplacer une ligne ou une colonne) et ajoute des boutons « + » autour du tableau. À faire une fois la PR fusionnée :
+Sur mobile, l'appui long sur une cellule d'un tableau affiché ouvre le menu du clic droit sur PC. La [PR #106](https://github.com/getisolated/Daftr/pull/106) complète ce menu (déplacer une ligne ou une colonne) et ajoute des boutons « + » au survol de la souris. À faire une fois la PR fusionnée :
 
 - reprendre `tableMenu()` dans `contextMenuHandler` en gardant l'appui long natif dans le texte ;
+- sous-menus de `tableMenu()` (Insérer, Supprimer, Déplacer, Aligner) : sous 720 px, la feuille basse les affiche déjà à plat, chaque groupe sous son titre. À essayer au doigt après la fusion, y compris en paysage, où le menu du PC s'ouvre au survol ;
 - tableau en Markdown (curseur dedans) : l'appui long y garde la sélection et le copier-coller d'Android, validé le 2026-12-30 ;
 - **décidé le 2026-12-30** : les actions de tableau de la barre de mise en forme restent, le menu d'appui long vient en plus ;
-- boutons « + » de la PR : 44 px au toucher s'ils sont gardés sur mobile (à trancher après essai).
+- boutons « + » de la PR : rien à faire, ils n'apparaissent qu'au survol de la souris. Au doigt, les actions de la barre de mise en forme les remplacent.
 
 ## 7. Critères d'acceptation de la V1
 
