@@ -26,10 +26,10 @@ use super::index::{SpaceIndex, SpaceOf};
 /// modification aux appareils connectés).
 pub type ChangeHook = Arc<dyn Fn(&ProfileId) + Send + Sync>;
 
-/// Base du profil actif, déjà ouverte.
-struct ActiveStore {
+/// Le profil actif et sa base déjà ouverte (`None` : verrouillé).
+struct ActiveProfile {
     profile: ProfileId,
-    store: Arc<SqliteStore>,
+    store: Option<Arc<SqliteStore>>,
 }
 
 /// Les profils pour le moteur, et l'ouverture de toutes les bases de profil de l'app.
@@ -37,7 +37,7 @@ pub struct DesktopSyncProfiles {
     root: PathBuf,
     device: DeviceKey,
     profiles: Arc<ProfilesService>,
-    active: Mutex<Option<ActiveStore>>,
+    active: Mutex<Option<ActiveProfile>>,
     index: SpaceIndex,
     hook: Arc<OnceLock<ChangeHook>>,
     /// Langue de l'application : nom par défaut d'un profil cloné dont l'original n'a pas de nom.
@@ -97,7 +97,7 @@ impl DesktopSyncProfiles {
 
     /// Le profil actif et sa base (`None` : verrouillé, sa base sera ouverte à la demande).
     pub fn set_active(&self, profile: ProfileId, store: Option<Arc<SqliteStore>>) {
-        *lock(&self.active) = store.map(|store| ActiveStore { profile, store });
+        *lock(&self.active) = Some(ActiveProfile { profile, store });
     }
 
     /// Relit l'espace de chaque profil dans sa base, sans l'ouvrir (démarrage).
@@ -180,7 +180,7 @@ impl DesktopSyncProfiles {
         let active = lock(&self.active)
             .as_ref()
             .filter(|active| active.profile == *profile)
-            .map(|active| Arc::clone(&active.store));
+            .and_then(|active| active.store.clone());
         if let Some(store) = active {
             return Ok(store);
         }
@@ -246,15 +246,14 @@ impl SyncProfiles for DesktopSyncProfiles {
         Ok(profile)
     }
 
-    fn default_profile_to_merge(&self) -> AppResult<Option<ProfileId>> {
-        let default = ProfileId::default_profile();
-        let exists = self
-            .profiles
-            .registry()
-            .profiles()
-            .iter()
-            .any(|profile| profile.id == default);
-        Ok((exists && self.index.space_of(&default).is_none()).then_some(default))
+    fn current_profile_to_merge(&self) -> AppResult<Option<ProfileId>> {
+        let current = lock(&self.active)
+            .as_ref()
+            .map(|active| active.profile.clone());
+        Ok(current.filter(|profile| {
+            self.profiles.registry().get(profile).is_some()
+                && self.index.space_of(profile).is_none()
+        }))
     }
 
     fn synced_profiles(&self) -> AppResult<Vec<SyncedProfile<ProfileId>>> {
@@ -274,7 +273,7 @@ impl SyncProfiles for DesktopSyncProfiles {
     fn share_profiles(&self) -> AppResult<Vec<ProfileId>> {
         let active = lock(&self.active)
             .as_ref()
-            .map(|active| (active.profile.clone(), Arc::clone(&active.store)));
+            .and_then(|active| Some((active.profile.clone(), active.store.clone()?)));
         let directories = self.directories();
         let mut found = Vec::new();
         for profile in self.profiles()? {

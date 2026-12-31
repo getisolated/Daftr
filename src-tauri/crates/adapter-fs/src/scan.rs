@@ -163,6 +163,50 @@ mod tests {
         );
     }
 
+    /// Un fichier `note.md` sous `depth` dossiers imbriqués, aux noms assez longs pour
+    /// dépasser les 260 caractères de chemin de Windows.
+    fn nested(depth: usize) -> tempfile::TempDir {
+        let root = tempfile::tempdir().unwrap();
+        let folders: std::path::PathBuf = (0..depth)
+            .map(|level| format!("folder-{level:02}"))
+            .collect();
+        let directory = root.path().join(folders);
+
+        std::fs::create_dir_all(&directory).unwrap();
+        std::fs::write(directory.join("note.md"), "").unwrap();
+        root
+    }
+
+    fn tree_depth(nodes: &[CollectionNode]) -> usize {
+        nodes
+            .iter()
+            .filter(|node| node.kind == CollectionKind::Folder)
+            .map(|node| 1 + tree_depth(&node.children))
+            .max()
+            .unwrap_or(0)
+    }
+
+    #[test]
+    fn scans_folders_down_to_the_maximum_depth() {
+        let root = nested(MAX_SCAN_DEPTH);
+
+        let scan = scan_folder(root.path(), &excludes());
+
+        assert!(!scan.truncated);
+        assert_eq!(scan.files.len(), 1);
+        assert_eq!(tree_depth(&scan.tree), MAX_SCAN_DEPTH);
+    }
+
+    #[test]
+    fn reports_a_tree_deeper_than_the_maximum_as_truncated() {
+        let root = nested(MAX_SCAN_DEPTH + 1);
+
+        let scan = scan_folder(root.path(), &excludes());
+
+        assert!(scan.truncated);
+        assert!(scan.files.is_empty());
+    }
+
     #[test]
     fn a_missing_folder_has_an_empty_tree() {
         let scan = scan_folder(Path::new("does/not/exist"), &[]);

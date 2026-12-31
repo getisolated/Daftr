@@ -31,8 +31,9 @@ pub use profile::{ProfileDto, ProfilesStateDto, TransferResultDto};
 pub use settings::{OverlayPositionDto, SettingsDto, SettingsUpdateResultDto};
 pub use sync::{
     DeviceRemovedDto, InitialSyncDoneDto, LinkedDeviceDto, NotesSyncedDto, PairingStateDto,
-    PairingTicketDto, ProfileReceivedDto, ProfileShareDeviceDto, ProfileShareDto, ProfileSharesDto,
-    ProfileSyncDto, SharedProfileDto, SpaceDeviceDto, SyncProgressDto, SyncStateDto, SyncStatusDto,
-    SyncStatusKind, SyncedProfileDto, TrustOriginDto, TrustedDeviceDto,
+    PairingTicketDto, ProfileOfferDto, ProfileOffersDto, ProfileReceivedDto, ProfileShareDeviceDto,
+    ProfileShareDto, ProfileSharesDto, ProfileSyncDto, SharedProfileDto, SpaceDeviceDto,
+    SyncProgressDto, SyncStateDto, SyncStatusDto, SyncStatusKind, SyncedProfileDto, TrustOriginDto,
+    TrustedDeviceDto,
 };
 pub use update::{UpdateInfoDto, UpdateProgressDto};

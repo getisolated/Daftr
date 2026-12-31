@@ -1,10 +1,10 @@
 //! Offres de profils dans la session : l'appareil qui partage un profil envoie `Offer` ;
-//! l'autre l'accepte d'office (`OfferReply`) sans rien demander à l'utilisateur. Le proposant
-//! envoie alors le nom et l'icône (`ProfileInfo`), ajoute l'appareil à l'espace et envoie tout
-//! le contenu (`Snapshot`, `SnapshotEnd`) ; l'autre crée un NOUVEAU profil, clone du profil
-//! d'origine, qui rejoint l'espace (`adopt_space`), acquitte, puis le rattrapage normal part
-//! dans les deux sens. Exception : le profil par défaut (`ProfileInfo::is_default`) est le
-//! même partout ; s'il existe ici sans espace, c'est lui qui rejoint l'espace, sans clone.
+//! l'autre demande à son utilisateur où le recevoir (nouveau profil ou profil courant, voir
+//! `engine::incoming`), puis l'accepte (`OfferReply`). Si le profil courant est déjà
+//! synchronisé, il n'y a pas de choix : l'offre est acceptée d'office. Le proposant envoie alors
+//! le nom et l'icône (`ProfileInfo`) et tout le contenu (`Snapshot`, `SnapshotEnd`) ; l'autre
+//! crée un clone du profil d'origine, ou prend le profil choisi, qui rejoint l'espace
+//! (`adopt_space`), acquitte, puis le rattrapage normal part dans les deux sens.
 //!
 //! Le profil n'est créé qu'à la fin du contenu : une réception interrompue ne laisse aucun
 //! profil vide, et le proposant, qui garde son offre tant que l'espace n'est pas annoncé,
@@ -20,6 +20,7 @@ use domain::uuid::Uuid;
 
 use super::Session;
 use super::catchup::batch_updates;
+use crate::engine::{OfferTarget, PendingProfile};
 use crate::error::{Error, Result};
 use crate::stores::{ProfileKey, in_store, is_member};
 use crate::wire::{
@@ -85,28 +86,32 @@ impl<P: ProfileKey> Session<P> {
         self.send(&Message::Offer(entries)).await
     }
 
-    /// Offre reçue : acceptée d'office, sauf les espaces déjà synchronisés ici (refusés :
-    /// l'appartenance arrivera par le document de l'espace).
+    /// Offre reçue : mise en attente du choix de l'utilisateur, ou acceptée s'il est déjà fait ou
+    /// s'il n'y en a pas (profil courant déjà synchronisé). Les espaces déjà synchronisés ici
+    /// sont refusés : l'appartenance arrivera par le document de l'espace.
     pub(super) async fn on_offer(&mut self, entries: Vec<OfferEntry>) -> Result<()> {
         if entries.len() > MAX_OFFERS {
             return Err(Error::Malformed);
         }
         let offers: Vec<ProfileOffer> = entries.iter().map(wire::profile_offer).collect();
         let spaces: Vec<SpaceId> = offers.iter().map(|offer| offer.space_id).collect();
-        let known = self
+        let (known, choice) = self
             .shared
             .stores
             .run(move |profiles| {
-                spaces
+                let known = spaces
                     .iter()
                     .map(|space| Ok(profiles.profile_for(space)?.is_some()))
-                    .collect::<app::AppResult<Vec<bool>>>()
+                    .collect::<AppResult<Vec<bool>>>()?;
+                Ok((known, profiles.current_profile_to_merge()?.is_some()))
             })
             .await?;
 
         for (offer, known) in offers.into_iter().zip(known) {
             if known {
                 self.reply_offer(offer.space_id, false).await?;
+            } else if choice && !self.is_answered(offer.space_id) {
+                self.hold_offer(offer);
             } else {
                 self.accept_offer(offer).await?;
             }
@@ -114,9 +119,26 @@ impl<P: ProfileKey> Session<P> {
         Ok(())
     }
 
+    /// L'utilisateur a déjà choisi où recevoir ce profil (réception interrompue, ou en cours).
+    fn is_answered(&self, space: SpaceId) -> bool {
+        self.accepted.contains_key(&space) || self.shared.offer_target(self.remote, space).is_some()
+    }
+
+    fn hold_offer(&mut self, offer: ProfileOffer) {
+        let Some(device_name) = self.remote_name.clone() else {
+            return;
+        };
+        self.held.insert(offer.space_id, offer.clone());
+        self.shared.hold_offer(PendingProfile {
+            offer,
+            device: self.remote,
+            device_name,
+        });
+    }
+
     /// Accepte le profil proposé : son contenu arrive ensuite, le profil est créé à la fin.
     /// Sans effet si la réception est déjà en cours (offre répétée par une nouvelle connexion).
-    async fn accept_offer(&mut self, offer: ProfileOffer) -> Result<()> {
+    pub(super) async fn accept_offer(&mut self, offer: ProfileOffer) -> Result<()> {
         if self.accepted.contains_key(&offer.space_id) {
             return Ok(());
         }
@@ -249,8 +271,8 @@ impl<P: ProfileKey> Session<P> {
         Ok(())
     }
 
-    /// Fin du contenu : un nouveau profil est créé, clone du profil d'origine (sans mot de
-    /// passe maître), et rejoint l'espace ; puis le rattrapage normal démarre.
+    /// Fin du contenu : le profil choisi, ou un nouveau, clone du profil d'origine (sans mot de
+    /// passe maître), rejoint l'espace ; puis le rattrapage normal démarre.
     pub(super) async fn on_snapshot_end(&mut self, space: [u8; 32], seq: u64) -> Result<()> {
         let space_id = SpaceId::from_bytes(space);
         let Some(incoming) = self.accepted.remove(&space_id) else {
@@ -260,7 +282,7 @@ impl<P: ProfileKey> Session<P> {
             space: incoming.space.ok_or(Error::Malformed)?,
             notes: incoming.notes,
         };
-        let shared_default = incoming.info.as_ref().is_some_and(|info| info.is_default);
+        let target = self.shared.offer_target(self.remote, space_id);
         let (name, icon) = clone_identity(incoming.info.as_ref(), incoming.offer_name);
 
         let created = self
@@ -271,9 +293,12 @@ impl<P: ProfileKey> Session<P> {
                 if profiles.profile_for(&space_id)?.is_some() {
                     return Ok(None);
                 }
-                // Le profil par défaut est le même sur toutes les installations : il rejoint
-                // l'espace tel quel (nom, icône et mot de passe d'ici inchangés)
-                if shared_default && let Some(profile) = profiles.default_profile_to_merge()? {
+                // Le profil choisi rejoint l'espace tel quel (nom, icône et mot de passe d'ici
+                // inchangés) ; supprimé ou synchronisé entre-temps, un nouveau le remplace
+                if let Some(OfferTarget::Existing(profile)) = target
+                    && profiles.profiles()?.contains(&profile)
+                    && in_store(profiles, &profile, |store| store.space_id())?.is_none()
+                {
                     let shown = profiles.profile_info(&profile)?.name;
                     return Ok(Some((profile, shown, true)));
                 }
@@ -283,6 +308,7 @@ impl<P: ProfileKey> Session<P> {
             })
             .await?;
         let Some((profile, shown, merged)) = created else {
+            self.shared.offer_settled(&space_id);
             return Ok(());
         };
         let applied = self
@@ -292,6 +318,7 @@ impl<P: ProfileKey> Session<P> {
                 store.adopt_space(&space_id, &snapshot)
             })
             .await?;
+        self.shared.offer_settled(&space_id);
         self.shared.publish(SyncEvent::NotesSynced {
             profile: profile.clone(),
             notes: applied.notes,
@@ -316,16 +343,16 @@ impl<P: ProfileKey> Session<P> {
     }
 }
 
-/// Le nom et l'icône du clone : ceux du profil d'origine quand `ProfileInfo` est arrivé (un
-/// nom absent laisse le nom par défaut de cette installation), sinon le nom de l'offre. Une
-/// icône invalide est ignorée.
+/// Le nom et l'icône du clone : ceux du profil d'origine quand `ProfileInfo` est arrivé, sinon
+/// le nom de l'offre, celui que l'utilisateur a vu en choisissant (vide : le nom par défaut de
+/// cette installation). Une icône invalide est ignorée.
 fn clone_identity(
     info: Option<&ProfileInfoEntry>,
     offer_name: String,
 ) -> (Option<String>, Option<ProfileIcon>) {
+    let offer_name = Some(offer_name).filter(|name| !name.is_empty());
     let Some(info) = info else {
-        let name = Some(offer_name).filter(|name| !name.is_empty());
-        return (name, None);
+        return (offer_name, None);
     };
     let icon = info.icon.as_ref().and_then(|bytes| {
         validate_icon(bytes).map(|format| ProfileIcon {
@@ -333,7 +360,7 @@ fn clone_identity(
             bytes: bytes.clone(),
         })
     });
-    (info.clean_name(), icon)
+    (info.clean_name().or(offer_name), icon)
 }
 
 /// Tous les documents du profil en entier et le dernier `seq` écrit ; `None` si l'appareil

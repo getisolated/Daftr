@@ -22,8 +22,9 @@ if (isOverlay) {
   document.documentElement.classList.add('overlay-mode');
 }
 
-// The native menu of the webview never shows; the app draws its own, and their handlers still run (capture does not stop the event)
-document.addEventListener('contextmenu', (event) => event.preventDefault(), { capture: true });
+// The native menu of the webview never shows; the app draws its own. Not in the capture phase: CodeMirror ignores an event
+// already cancelled, and the menu of the editor would never open
+document.addEventListener('contextmenu', event => event.preventDefault());
 
 /** The active profile, read before any service: its session keys depend on it. `null` when it cannot be read. */
 async function readProfiles(): Promise<ProfilesState | null> {

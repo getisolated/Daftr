@@ -292,6 +292,28 @@ export function removeColumn(model: TableModel, col: number): TableModel {
   return { header: without(model.header), align: without(model.align), rows: model.rows.map(without) };
 }
 
+function moveItem<T>(items: readonly T[], from: number, to: number): T[] {
+  const moved = [...items];
+
+  moved.splice(to, 0, ...moved.splice(from, 1));
+
+  return moved;
+}
+
+/** Moves a body row; the header always stays first. */
+export function moveRow(model: TableModel, from: number, to: number): TableModel {
+  return { ...model, rows: moveItem(model.rows, from, to) };
+}
+
+/** Moves a column with its header and its alignment. */
+export function moveColumn(model: TableModel, from: number, to: number): TableModel {
+  return {
+    header: moveItem(model.header, from, to),
+    align: moveItem(model.align, from, to),
+    rows: model.rows.map(row => moveItem(row, from, to)),
+  };
+}
+
 export function alignColumn(model: TableModel, col: number, align: TableAlign): TableModel {
   return { ...model, align: model.align.map((current, index) => (index === col ? align : current)) };
 }

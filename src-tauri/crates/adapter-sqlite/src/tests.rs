@@ -423,5 +423,6 @@ fn migrates_a_database_of_the_first_versions() {
 }
 
 mod collection_sync;
+mod concurrency;
 mod migration;
 mod soft_delete;

@@ -4,6 +4,7 @@ import { TranslationKey } from '../../core/i18n/translations';
 import { APP_SHORTCUTS } from '../../core/models/app-shortcuts.model';
 import { THEMES, ThemeKind } from '../../core/models/theme.model';
 import type { Platform } from '../../core/services/platform.service';
+import { ZOOM_MAX_PERCENT, ZOOM_MIN_PERCENT, ZOOM_STEP_PERCENT } from '../../core/utils/zoom.util';
 
 export type SettingControl =
   | 'checkbox' | 'number' | 'select' | 'shortcut' | 'list' | 'mcpToken' | 'mcpConnection'
@@ -131,6 +132,16 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
     descriptionKey: 'settings.preferredLightTheme.description',
     control: 'select',
     options: themeOptionsOfKind('light'),
+  },
+  {
+    key: 'zoomPercent',
+    categoryKey: 'settings.category.appearance',
+    titleKey: 'settings.zoomPercent.title',
+    descriptionKey: 'settings.zoomPercent.description',
+    control: 'number',
+    min: ZOOM_MIN_PERCENT,
+    max: ZOOM_MAX_PERCENT,
+    step: ZOOM_STEP_PERCENT,
   },
   {
     key: 'zenAlwaysOnTop',

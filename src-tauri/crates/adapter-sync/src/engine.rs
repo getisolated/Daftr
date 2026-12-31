@@ -8,6 +8,7 @@
 
 mod collection_state;
 mod collections;
+mod incoming;
 mod links;
 mod offers;
 mod pairing;
@@ -24,7 +25,7 @@ use app::ports::collection_sync::{
 };
 use app::ports::sync::{SyncEvents, SyncStatus};
 use app::ports::trust::TrustStore;
-use domain::sync::{DeviceKey, DeviceKind, DeviceName, PairingCode};
+use domain::sync::{DeviceKey, DeviceKind, DeviceName, PairingCode, SpaceId};
 use domain::uuid::Uuid;
 use tokio::runtime::Handle;
 use tokio::sync::watch;
@@ -40,6 +41,7 @@ use crate::stores::{ProfileKey, Profiles};
 
 pub(crate) use collection_state::PeerRuntime;
 pub use collection_state::{CollectionPeerStatus, CollectionStatus};
+pub use incoming::{OfferTarget, PendingProfile};
 pub(crate) use links::schedule_retry;
 pub(crate) use offers::apply_removed;
 pub(crate) use runtime::request_refresh;
@@ -169,8 +171,10 @@ impl<P: ProfileKey> Engine<P> {
     /// Relit les profils synchronisés : démarre ou arrête l'écoute et l'annonce, réannonce
     /// les espaces aux appareils connectés. À appeler après la création d'un espace,
     /// l'activation ou la désactivation d'un profil. Erreur si l'écoute ne peut pas s'ouvrir
-    /// (aussi signalée par l'état [`SyncStatus::Error`]).
+    /// (aussi signalée par l'état [`SyncStatus::Error`]). Relance un moteur arrêté par
+    /// [`Engine::shutdown`].
     pub async fn refresh(&self) -> Result<()> {
+        self.shared.state().stopped = false;
         runtime::refresh(&self.shared).await
     }
 
@@ -232,10 +236,27 @@ impl<P: ProfileKey> Engine<P> {
     /// Partage `profile` avec un appareil de confiance : l'appareil rejoint l'espace du profil
     /// (qui doit être synchronisé) et la proposition part tout de suite s'il est connecté,
     /// sinon dès qu'il apparaît (tant que le moteur tourne : elle n'est pas gardée au
-    /// redémarrage). Chez lui, le profil est accepté d'office : un nouveau profil, clone de
-    /// celui-ci, reçoit le contenu.
+    /// redémarrage). Chez lui, l'utilisateur choisit où le recevoir (voir
+    /// [`Engine::answer_profile_offer`]).
     pub async fn offer(&self, profile: P, device: DeviceKey) -> Result<()> {
         offers::offer(&self.shared, profile, device).await
+    }
+
+    /// Les profils proposés par les appareils connectés, en attente de réponse. Si le profil
+    /// courant est déjà synchronisé, il n'y a pas de choix à faire : le profil proposé est
+    /// accepté d'office dans un nouveau profil et n'apparaît pas ici.
+    pub fn pending_profiles(&self) -> Vec<PendingProfile> {
+        self.shared.state().incoming_offers.clone()
+    }
+
+    /// Reçoit le profil proposé `space` de `device` dans `target`.
+    pub async fn answer_profile_offer(
+        &self,
+        device: DeviceKey,
+        space: SpaceId,
+        target: OfferTarget<P>,
+    ) -> Result<()> {
+        incoming::answer(&self.shared, device, space, target).await
     }
 
     /// « Arrêter de synchroniser ce profil avec <appareil> ».
@@ -349,7 +370,7 @@ impl<P: ProfileKey> Engine<P> {
         self.shared.listening_port()
     }
 
-    /// Arrête tout (connexions, écoute, annonce, tâches).
+    /// Arrête tout (connexions, écoute, annonce, tâches), jusqu'au prochain [`Engine::refresh`].
     pub async fn shutdown(&self) {
         runtime::shutdown(&self.shared).await;
     }

@@ -55,6 +55,10 @@ preferredDarkTheme: string,
  */
 preferredLightTheme: string, 
 /**
+ * Zoom de la fenêtre principale, en pourcentage.
+ */
+zoomPercent: number, 
+/**
  * Mises à jour automatiques.
  */
 autoUpdate: boolean, 

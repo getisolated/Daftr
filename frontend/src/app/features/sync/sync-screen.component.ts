@@ -58,9 +58,9 @@ export class SyncScreenComponent {
     this.sync.closeScreen();
   }
 
-  /** A confirmation opened over the screen (removing a device) takes the key: it closes alone. */
+  /** A dialog opened over the screen (removing a device, receiving a profile) takes the key: it closes alone. */
   protected onEscape(): void {
-    if (!this.host.nativeElement.querySelector('app-confirm-dialog')) {
+    if (this.sync.profileOffer() === null && !this.host.nativeElement.querySelector('app-confirm-dialog')) {
       this.close();
     }
   }
