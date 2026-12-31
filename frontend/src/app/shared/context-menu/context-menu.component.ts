@@ -1,6 +1,6 @@
 import {
   Component, Input, Output, EventEmitter, HostListener,
-  ChangeDetectionStrategy, signal, ElementRef, inject, OnInit, OnDestroy
+  ChangeDetectionStrategy, signal, ElementRef, inject, OnInit, OnDestroy, Injector, afterNextRender
 } from '@angular/core';
 
 
@@ -73,7 +73,7 @@ export function isDivider(entry: ContextMenuEntry): entry is ContextMenuDivider 
             }
 
             @if (entry.children?.length && activeSubmenu() === $index) {
-              <div class="ctx-submenu" role="menu">
+              <div class="ctx-submenu" [class.opens-left]="submenuOpensLeft()" [style.margin-top.px]="submenuShift()" role="menu">
                 @for (child of entry.children; track child.id) {
                   <button
                     class="ctx-item"
@@ -112,11 +112,14 @@ export class ContextMenuComponent implements OnInit, OnDestroy {
   @Output() action = new EventEmitter<string>();
 
   private el = inject(ElementRef);
+  private injector = inject(Injector);
   private submenuTimeout: ReturnType<typeof setTimeout> | null = null;
 
   readonly posX = signal(0);
   readonly posY = signal(0);
   readonly activeSubmenu = signal<number | null>(null);
+  readonly submenuOpensLeft = signal(false);
+  readonly submenuShift = signal(0);
 
   readonly isDivider = isDivider;
 
@@ -151,7 +154,22 @@ export class ContextMenuComponent implements OnInit, OnDestroy {
 
   onItemEnter(index: number): void {
     if (this.submenuTimeout) { clearTimeout(this.submenuTimeout); this.submenuTimeout = null; }
+    if (this.activeSubmenu() === index) return;
     this.activeSubmenu.set(index);
+    this.submenuOpensLeft.set(false);
+    this.submenuShift.set(0);
+    afterNextRender(() => this.keepSubmenuInWindow(), { injector: this.injector });
+  }
+
+  /** Opens the submenu on the left when the right side lacks room, and moves it up when it would go below the window. */
+  private keepSubmenuInWindow(): void {
+    const submenu = this.el.nativeElement.querySelector('.ctx-submenu') as HTMLElement | null;
+    const parent = submenu?.parentElement?.getBoundingClientRect();
+    if (!submenu || !parent) return;
+    // Its size without the opening animation, which scales it down
+    const { offsetWidth: width, offsetHeight: height, offsetTop: top } = submenu;
+    this.submenuOpensLeft.set(parent.right + width > window.innerWidth && parent.left >= width);
+    this.submenuShift.set(Math.min(0, window.innerHeight - 4 - (parent.top + top + height)));
   }
 
   onItemLeave(): void {
