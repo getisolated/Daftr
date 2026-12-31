@@ -475,7 +475,7 @@ Côté Daftr :
 - [ ] Keystore d'Android, Trousseau de macOS et Secret Service de Linux : pas encore exécutés. Le coffre de Windows est testé.
 - [ ] `y-codemirror.next` avec un clavier virtuel et la composition de mots.
 - [x] Coffres système : `keyring-core` et un magasin par plateforme.
-- [ ] Surcoût du binaire, à mesurer quand `desktop` utilisera ces crates (lot 3).
+- [x] Surcoût du binaire Windows : 1,7 Mo (31,6 à 33,3 Mo), à interface identique.
 
 ## 15. Corrections apportées avant le lot 1
 
