@@ -143,6 +143,8 @@ async fn a_device_offline_at_the_time_learns_it_when_it_reconnects() {
     assert!(a.trusts(&b));
 
     a.engine.refresh().await.unwrap();
+    // B, qui a retiré A, ne le contacte pas : c'est à A de composer, donc de connaître son adresse
+    a.sees(&b).await;
     a.engine.sync_now().await.unwrap();
 
     eventually("A apprend son retrait", || !a.trusts(&b)).await;
