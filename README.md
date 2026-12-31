@@ -59,7 +59,7 @@ Each [profile](#profiles) has its own database in that folder: the default profi
 
 ## Features
 
-- **Markdown editor** — CodeMirror 6 with live decorations: headings, bold, italic, code blocks, task lists. `Tab` / `Shift+Tab` on a list item nests it under the previous item or brings it back up, numbered lists being renumbered at both levels. Deleting a numbered item (`Backspace` / `Delete`, line deletion, cut) renumbers the items below it, keeping the number the list starts at, and `Enter` does the same when inserting one; a single undo brings back the item and the former numbers. GFM tables render as real tables and become editable when the caret enters them (`Tab` / `Shift+Tab` between cells, `/table` to insert one, right-click to add / delete rows and columns). Spreadsheet pastes become tables (`Ctrl+Shift+V` pastes the text as is). Multiple cursors like VS Code: `Alt+click` adds a cursor, `Shift+Alt+drag` selects a column, `Ctrl+D` adds the next occurrence to the selection, `Ctrl+Shift+L` selects them all (accents compared exactly, Match Case / Match Whole Word toggles shown above the selection), `Esc` goes back to a single cursor.
+- **Markdown editor** — CodeMirror 6 with live decorations: headings, bold, italic, code blocks, task lists. `Tab` / `Shift+Tab` on a list item nests it under the previous item or brings it back up, numbered lists being renumbered at both levels. Deleting a numbered item (`Backspace` / `Delete`, line deletion, cut) renumbers the items below it, keeping the number the list starts at, and `Enter` does the same when inserting one; a single undo brings back the item and the former numbers. GFM tables render as real tables and become editable when the caret enters them (`Tab` / `Shift+Tab` between cells, `/table` to insert one, right-click a cell to add, delete, move rows and columns, hover a cell to get `+` buttons on its edges that insert a row or a column right there). Spreadsheet pastes become tables (`Ctrl+Shift+V` pastes the text as is). Multiple cursors like VS Code: `Alt+click` adds a cursor, `Shift+Alt+drag` selects a column, `Ctrl+D` adds the next occurrence to the selection, `Ctrl+Shift+L` selects them all (accents compared exactly, Match Case / Match Whole Word toggles shown above the selection), `Esc` goes back to a single cursor.
 - **Preview** — GitHub-like rendering (tables, task lists, footnotes, `> [!NOTE]` alerts, syntax-colored code, Mermaid diagrams). *Source*, *side by side* with synchronized scrolling, or *Preview*; notes can open rendered by default.
 - **Full-text search** — instant search across every note (SQLite FTS5), from the command palette (`Ctrl+Shift+F`). Find & replace inside a note (`Ctrl+F` / `Ctrl+H`) with match case, whole word and regular expressions, and the list of matches.
 - **Command palette** — `F1` to search notes, commands and tags.
@@ -73,6 +73,7 @@ Each [profile](#profiles) has its own database in that folder: the default profi
 - **Quick-note overlay** — a global shortcut (`Ctrl+Alt+Q` by default, `⌥⌘Q` on macOS) pops a small always-on-top window anywhere on screen. Notes sent from it are gathered in a single *Quick notes* document, where each one can be copied, edited, deleted or converted into a regular note (filed in *Inbox* if it has no folder).
 - **Copy & export** — copy a note as markdown, export it as Markdown, standalone HTML or PDF (Windows and macOS; A4 pages, rendered like the preview: tables, colored code, Mermaid diagrams). Export a folder, or a multi-selection of notes and folders, as a ZIP of `.md` files or of PDF files.
 - **Themes** — Dark (default), Light, GitHub Light, Solarized Light, Violet Light, GitHub Dark Dimmed, or *System* following the OS. `Ctrl+K Ctrl+T` previews them live.
+- **Text size** — zoom the main window from 50 to 200 % with `Ctrl++` / `Ctrl+-` or **Settings → Text Size (Zoom)**; the level is kept between launches.
 - **Settings** — a VS Code-like settings editor (`Ctrl+,`) with search, categories and reset to default. Every shortcut can be rebound there.
 - **System tray / menu bar** — closing the window keeps Daftr running in the tray; optional launch at Windows startup. On macOS it stays in the Dock and the menu bar (`⇧⌘W` closes the window the same way), `⌘Q` quits, and *Launch at login* is optional; the menu bar icon can be turned off in Settings (Daftr keeps running in the Dock).
 - **Languages** — English and French; the first launch follows the OS locale.
@@ -108,6 +109,8 @@ Every shortcut below is a default and can be rebound in **Settings → Keyboard 
 | `Alt+Z`                              | `⌥Z`                         | Toggle line wrap |
 | `Alt+W`                              | `⌥W`                         | Toggle wide mode |
 | `Ctrl+K` `Z` (chord)                 | `⌘K` `Z` (chord)             | Toggle zen mode |
+| `Ctrl++` / `Ctrl+-`                  | `⌘+` / `⌘-`                  | Zoom in / out (text size) |
+| `Ctrl+0`                             | `⌘0`                         | Reset the zoom to 100 % |
 | `Ctrl+K` `Ctrl+T` (chord)            | `⌘K` `⌘T` (chord)            | Theme picker (live preview) |
 | `Ctrl+,`                             | `⌘,`                         | Settings |
 | `Ctrl+Alt+Q` (global, configurable)  | `⌥⌘Q` (global, configurable) | Toggle the quick-note overlay |
@@ -244,7 +247,7 @@ src-tauri/                   # Rust workspace
     adapter-mcp/             # Local MCP server (rmcp, Streamable HTTP on 127.0.0.1, bearer token): the AI tools on notes
     adapter-print/           # PDF export: a hidden window prints the page natively (WKWebView / WebView2), the only `unsafe` code
     presentation/            # DTOs exported to TypeScript (ts-rs), IPC errors, event names
-    desktop/                 # Tauri shell: IPC commands, main + overlay windows, tray, global shortcut, autostart, updater
+    desktop/                 # Tauri shell (library + desktop binary, `cfg(desktop)` / `cfg(mobile)`): IPC commands, main + overlay windows, tray, global shortcut, autostart, updater
       tauri.conf.json        # Bundle, updater endpoint and public key, NSIS hook (removes the Everything Note versions)
       tauri.macos.conf.json  # macOS overrides: DMG bundle, minimum macOS 13
       capabilities/          # Window permissions granted to the renderer
@@ -267,7 +270,7 @@ frontend/src/app/
 
 ### Releases
 
-Every merge on `main` publishes a release (`.github/workflows/release.yml`). The version is computed from the commits since the last `vX.Y.Z` tag following [Conventional Commits](https://www.conventionalcommits.org/): `type!:` / `BREAKING CHANGE` bumps the major, `feat:` the minor, anything else the patch. A squash-merged PR counts as one commit whose title is the PR title, so **the PR title decides the bump**. The CI checks (Angular tests, `cargo fmt`, `clippy`, Rust tests, on Windows, macOS and Linux) must pass first.
+Every merge on `main` publishes a release (`.github/workflows/release.yml`). The version is computed from the commits since the last `vX.Y.Z` tag following [Conventional Commits](https://www.conventionalcommits.org/): `type!:` / `BREAKING CHANGE` bumps the major, `feat:` the minor, anything else the patch. A squash-merged PR counts as one commit whose title is the PR title, so **the PR title decides the bump**. The CI checks (Angular tests, `cargo fmt`, `clippy`, Rust tests, on Windows and Linux) must pass first.
 
 Three jobs build the app: `build-windows` (NSIS installer), `build-macos` (Apple Silicon DMG and the updater archive) and `build-linux` (x86_64 AppImage and `.deb`, also the updater artifacts). Each produces its artifacts and their signatures. The `release` job then merges them into a single `latest.json` (`windows-x86_64`, `darwin-aarch64` and `linux-x86_64` and `linux-x86_64-deb` entries) that the app queries to offer updates. If one platform fails, the whole release is blocked.
 

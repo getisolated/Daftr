@@ -3,6 +3,7 @@
 //! Toutes sont asynchrones : elles tournent hors du thread principal, qui garde la main sur
 //! les fenêtres (les dialogues bloquants en dépendent).
 
+mod capabilities;
 mod clipboard;
 mod collection_sync;
 mod collections;
@@ -21,6 +22,7 @@ use tauri::ipc::Invoke;
 /// Le routeur des commandes.
 pub fn handler() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
+        capabilities::app_capabilities,
         notes::notes_get_all,
         notes::notes_get_by_id,
         notes::notes_create,
@@ -95,8 +97,11 @@ pub fn handler() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         sync::sync_start_pairing,
         sync::sync_stop_pairing,
         sync::sync_pair,
+        sync::sync_pair_qr,
         sync::sync_profile_shares,
         sync::sync_set_profile_shared,
+        sync::sync_profile_offers,
+        sync::sync_answer_profile_offer,
         sync::sync_remove_device,
         sync::sync_now,
         sync::sync_set_paused,

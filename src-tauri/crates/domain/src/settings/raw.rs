@@ -47,6 +47,10 @@ pub struct RawSettings {
     pub preferred_dark_theme: Option<String>,
     /// Voir [`AppSettings::preferred_light_theme`].
     pub preferred_light_theme: Option<String>,
+    /// Voir [`AppSettings::zoom_percent`].
+    pub zoom_percent: Option<f64>,
+    /// Voir [`AppSettings::text_size_percent`].
+    pub text_size_percent: Option<f64>,
     /// Voir [`AppSettings::auto_update`].
     pub auto_update: Option<bool>,
     /// Entrées d'un objet JSON (`None` pour une valeur non textuelle) ; `None` si ce n'est
@@ -117,6 +121,8 @@ impl RawSettings {
             theme: Some(settings.theme.as_str().to_owned()),
             preferred_dark_theme: Some(settings.preferred_dark_theme.as_str().to_owned()),
             preferred_light_theme: Some(settings.preferred_light_theme.as_str().to_owned()),
+            zoom_percent: Some(f64::from(settings.zoom_percent)),
+            text_size_percent: Some(f64::from(settings.text_size_percent)),
             auto_update: Some(settings.auto_update),
             app_shortcuts: Some(raw_shortcuts(&settings.app_shortcuts)),
             formatting_bar_enabled: Some(settings.formatting_bar_enabled),
@@ -177,6 +183,8 @@ impl RawSettings {
             theme: patch.theme.or(self.theme),
             preferred_dark_theme: patch.preferred_dark_theme.or(self.preferred_dark_theme),
             preferred_light_theme: patch.preferred_light_theme.or(self.preferred_light_theme),
+            zoom_percent: patch.zoom_percent.or(self.zoom_percent),
+            text_size_percent: patch.text_size_percent.or(self.text_size_percent),
             auto_update: patch.auto_update.or(self.auto_update),
             app_shortcuts: patch.app_shortcuts.or(self.app_shortcuts),
             formatting_bar_enabled: patch.formatting_bar_enabled.or(self.formatting_bar_enabled),

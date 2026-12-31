@@ -4,6 +4,7 @@
 //! Les lignes de la base gardent leurs noms de colonnes (snake_case), comme à l'époque
 //! d'Electron ; le reste est en camelCase.
 
+mod capabilities;
 mod collection;
 mod collection_sync;
 mod folder;
@@ -14,6 +15,7 @@ mod settings;
 mod sync;
 mod update;
 
+pub use capabilities::AppCapabilitiesDto;
 pub use collection::{
     CollectionDto, CollectionEventDto, CollectionFileRefDto, CollectionGraphDto, CollectionNodeDto,
     FileMatchDto, GraphLinkDto, GraphNodeDto,
@@ -31,8 +33,9 @@ pub use profile::{ProfileDto, ProfilesStateDto, TransferResultDto};
 pub use settings::{OverlayPositionDto, SettingsDto, SettingsUpdateResultDto};
 pub use sync::{
     DeviceRemovedDto, InitialSyncDoneDto, LinkedDeviceDto, NotesSyncedDto, PairingStateDto,
-    PairingTicketDto, ProfileReceivedDto, ProfileShareDeviceDto, ProfileShareDto, ProfileSharesDto,
-    ProfileSyncDto, SharedProfileDto, SpaceDeviceDto, SyncProgressDto, SyncStateDto, SyncStatusDto,
-    SyncStatusKind, SyncedProfileDto, TrustOriginDto, TrustedDeviceDto,
+    PairingTicketDto, ProfileOfferDto, ProfileOffersDto, ProfileReceivedDto, ProfileShareDeviceDto,
+    ProfileShareDto, ProfileSharesDto, ProfileSyncDto, SharedProfileDto, SpaceDeviceDto,
+    SyncProgressDto, SyncStateDto, SyncStatusDto, SyncStatusKind, SyncedProfileDto, TrustOriginDto,
+    TrustedDeviceDto,
 };
 pub use update::{UpdateInfoDto, UpdateProgressDto};

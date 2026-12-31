@@ -27,6 +27,14 @@ pub const OVERLAY_MAX_WIDTH: u32 = 800;
 pub const OVERLAY_MIN_HEIGHT: u32 = 200;
 /// Hauteur maximale de l'overlay.
 pub const OVERLAY_MAX_HEIGHT: u32 = 1200;
+/// Zoom minimal de la fenêtre principale, en pourcentage.
+pub const ZOOM_MIN_PERCENT: u32 = 50;
+/// Zoom maximal de la fenêtre principale, en pourcentage.
+pub const ZOOM_MAX_PERCENT: u32 = 200;
+/// Taille de texte la plus petite sur téléphone, en pourcentage.
+pub const TEXT_SIZE_MIN_PERCENT: u32 = 80;
+/// Taille de texte la plus grande sur téléphone : au-delà, les titres et les boutons n'ont plus la place.
+pub const TEXT_SIZE_MAX_PERCENT: u32 = 150;
 /// Port par défaut du serveur MCP (choisi loin des ports usuels).
 pub const DEFAULT_MCP_PORT: u16 = 38427;
 /// Plus petit port accepté pour le serveur MCP (hors des ports réservés au système).
@@ -75,6 +83,11 @@ pub struct AppSettings {
     pub preferred_dark_theme: ThemeId,
     /// Thème de `system` quand l'OS est en mode clair.
     pub preferred_light_theme: ThemeId,
+    /// Zoom de la fenêtre principale (textes et interface), en pourcentage.
+    pub zoom_percent: u32,
+    /// Taille du texte sur téléphone, en pourcentage : l'interface garde ses dimensions. Sans
+    /// effet sur un ordinateur, qui a le zoom.
+    pub text_size_percent: u32,
     /// `true` : les mises à jour se téléchargent seules et s'installent à la fermeture.
     pub auto_update: bool,
     /// Raccourcis internes modifiés par l'utilisateur (id → accélérateur), dans l'ordre.
@@ -139,6 +152,11 @@ impl AppSettings {
         }
     }
 
+    /// Facteur de zoom de la fenêtre principale (`1.0` : taille normale).
+    pub fn zoom_factor(&self) -> f64 {
+        f64::from(self.zoom_percent) / 100.0
+    }
+
     /// Même raccourci global : même accélérateur et même touche physique.
     pub fn same_global_shortcut(&self, other: &Self) -> bool {
         self.global_shortcut == other.global_shortcut
@@ -166,6 +184,8 @@ impl Default for AppSettings {
             theme: ThemePreference::Theme(ThemeId::Dark),
             preferred_dark_theme: ThemeId::Dark,
             preferred_light_theme: ThemeId::Light,
+            zoom_percent: 100,
+            text_size_percent: 100,
             auto_update: false,
             app_shortcuts: Vec::new(),
             formatting_bar_enabled: true,

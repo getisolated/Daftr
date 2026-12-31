@@ -19,6 +19,7 @@
       <p class="warn" role="note"><span aria-hidden="true">⚠</span> {{ i18n.t('sync.screen.passwordNotice') }}</p>
     }
 
+    @if (can.collections) {
     <h4 class="sub">{{ i18n.t('sync.screen.collections') }}</h4>
     @for (row of rows(); track row.id) {
       <ng-container *ngTemplateOutlet="matrixRow; context: { row, strong: false }" />
@@ -54,6 +55,7 @@
         <app-sync-offer-row [offer]="offer" [profileOptions]="profileOptions()" [defaultProfile]="defaultProfileOf(offer)" />
       }
     }
+    }
   </div>
 }
 
@@ -66,12 +68,14 @@
     <span class="label-cell" [title]="row.label">{{ row.label }}</span>
     @for (cell of row.cells; track cell.deviceKey) {
       <span class="cell">
-        <app-toggle
-          [checked]="cell.checked"
-          [attr.aria-label]="i18n.t('sync.screen.cell', { row: row.label, device: deviceName(cell.deviceKey) })"
-          [class.busy]="isApplying(row, cell.deviceKey)"
-          (checkedChange)="toggle(row, cell.deviceKey, $event)"
-        />
+        @if (cell.available) {
+          <app-toggle
+            [checked]="cell.checked"
+            [attr.aria-label]="i18n.t('sync.screen.cell', { row: row.label, device: deviceName(cell.deviceKey) })"
+            [class.busy]="isApplying(row, cell.deviceKey)"
+            (checkedChange)="toggle(row, cell.deviceKey, $event)"
+          />
+        }
         @if (cell.pending) {
           <svg class="pending" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" [attr.aria-label]="i18n.t('sync.screen.pending')">
             <title>{{ i18n.t('sync.screen.pending') }}</title>

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { EditorState, TransactionSpec } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { confirmDraft, discardDraft, findDraftBlocks, toggleDraft } from '../src/app/shared/codemirror/draft-blocks';
+import { confirmDraft, discardDraft, draftBlocksTheme, findDraftBlocks, toggleDraft } from '../src/app/shared/codemirror/draft-blocks';
 
 /** Minimal stand-in for EditorView (no DOM in the test environment): only state and dispatch are used. */
 function createView(doc: string, anchor: number, head = anchor): EditorView {
@@ -44,5 +44,19 @@ describe('draft blocks', () => {
     const view = createView('<!-- draft -->\nb\n<!-- /draft -->\ny', 0);
     discardDraft(view, { startLine: 1, endLine: 3 });
     expect(view.state.doc.toString()).toBe('y');
+  });
+
+  it('keeps the actions within the visible width, whatever the horizontal scroll', () => {
+    // No layout in the test environment: only the styles that anchor the buttons can be checked
+    const css = EditorState.create({ extensions: draftBlocksTheme })
+      .facet(EditorView.styleModule)
+      .map(module => module.getRules())
+      .join('\n');
+    const rule = /\.cm-draft-actions \{(?<body>[^}]*)\}/.exec(css)?.groups?.['body'];
+
+    expect(rule).toContain('position: sticky');
+    expect(rule).toContain('right: 48px');
+    expect(rule).toContain('width: fit-content');
+    expect(rule).toContain('margin-left: auto');
   });
 });

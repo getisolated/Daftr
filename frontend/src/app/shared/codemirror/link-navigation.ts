@@ -3,6 +3,7 @@ import { EditorState, Extension } from '@codemirror/state';
 import { EditorView, hoverTooltip } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 import { detectPlatform } from '../../core/services/platform.service';
+import { isMobileUserAgent } from '../../core/utils/mobile.util';
 import { NOTE_URL_SOURCE } from '../../core/utils/note-paths.util';
 import { translatorOf } from './translator';
 
@@ -46,6 +47,13 @@ export function linkAt(state: EditorState, pos: number): LinkHit | null {
 /** Target of the link under `pos`; `null` when there is no link. */
 export function linkTargetAt(state: EditorState, pos: number): string | null {
   return linkAt(state, pos)?.target ?? null;
+}
+
+/** Target of the link the caret is in, or right after; `null` with a selection or without a link. */
+export function linkTargetAtCaret(state: EditorState): string | null {
+  const { empty, head } = state.selection.main;
+
+  return empty ? linkTargetAt(state, head) ?? (head > 0 ? linkTargetAt(state, head - 1) : null) : null;
 }
 
 /** Hover hint telling how to follow a link; a plain DOM tooltip so it matches the app theme, unlike the native `title`. */
@@ -96,7 +104,8 @@ export function linkNavigation(open: (target: string) => void): Extension {
   };
 
   return [
-    linkHoverTooltip(),
+    // No Ctrl key to hold on a phone: the formatting bar offers to open the link under the caret
+    isMobileUserAgent(navigator.userAgent) ? [] : linkHoverTooltip(),
     EditorView.domEventHandlers({
       mousedown: (event, view) => {
         if (event.button !== 0 || !(event.ctrlKey || event.metaKey)) {

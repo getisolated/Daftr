@@ -1,16 +1,17 @@
 //! Surveillance des collections sur un thread dédié : parcours, changements sur le disque,
 //! recherche et graphe ne bloquent jamais les commandes de la fenêtre.
 
+mod images;
 mod search;
 mod worker;
 
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Sender};
 
 use app::ports::{CollectionEventSink, CollectionWatcher};
 use domain::collection::CollectionKind;
+use images::DiskChange;
 
 /// Demande au thread de surveillance.
 enum Command {
@@ -32,7 +33,7 @@ enum Command {
     /// Changement signalé par le système ; sans chemin, la collection est simplement reparcourue.
     FileEvent {
         root: String,
-        paths: Vec<PathBuf>,
+        change: DiskChange,
     },
     Stop,
 }

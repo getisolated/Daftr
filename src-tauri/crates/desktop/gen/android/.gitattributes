@@ -1,0 +1,4 @@
+# Le script de lancement doit garder ses fins de ligne Unix
+gradlew text eol=lf
+*.jar binary
+*.png binary

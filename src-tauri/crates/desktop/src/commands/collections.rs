@@ -3,10 +3,13 @@
 use std::path::PathBuf;
 
 use domain::collection::CollectionKind;
-use domain::i18n::{DEFAULT_LANGUAGE, Language, MessageKey, message};
+use domain::i18n::Language;
+#[cfg(desktop)]
+use domain::i18n::{DEFAULT_LANGUAGE, MessageKey, message};
 use presentation::dto::CollectionDto;
 use presentation::{IpcError, IpcResult, collections};
 use tauri::{AppHandle, WebviewWindow};
+#[cfg(desktop)]
 use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, FilePath};
 use tauri_plugin_opener::OpenerExt;
 
@@ -225,7 +228,20 @@ pub(super) fn pick_folder(app: &AppHandle, window: &WebviewWindow) -> Option<Pat
         .next()
 }
 
+/// Pas de choix de dossier ni de fichier sur mobile : les collections y sont désactivées.
+#[cfg(mobile)]
+fn pick(
+    _app: &AppHandle,
+    _window: &WebviewWindow,
+    _kind: CollectionKind,
+    _language: Option<Language>,
+    _multiple: bool,
+) -> Vec<PathBuf> {
+    Vec::new()
+}
+
 /// Dialogue d'ouverture de dossiers ou de fichiers markdown (titré si `language` est donné).
+#[cfg(desktop)]
 fn pick(
     app: &AppHandle,
     window: &WebviewWindow,
@@ -262,6 +278,7 @@ fn pick(
         .collect()
 }
 
+#[cfg(desktop)]
 fn local_path(path: FilePath) -> Option<PathBuf> {
     path.into_path().ok()
 }

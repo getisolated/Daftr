@@ -22,6 +22,8 @@ mod tests;
 pub use errors::ipc_error;
 pub use events::WindowSyncEvents;
 pub use host::default_device_name;
+#[cfg(mobile)]
+pub use lifecycle::on_resumed;
 pub use lifecycle::{forward_pairing, on_profile_deleted, on_settings_changed, shutdown, start};
 pub use profiles::DesktopSyncProfiles;
 
@@ -224,6 +226,18 @@ impl SyncState {
     /// Suit l'état publié par le moteur (surveillance du réseau).
     pub fn on_status(&self, status: &SyncStatus) {
         self.network.follow(status, &self.engine, &self.runtime);
+    }
+
+    /// Retour au premier plan : le réseau a pu changer pendant la mise en veille.
+    #[cfg(mobile)]
+    pub async fn resumed(&self) {
+        if let Err(error) = self.engine.network_changed().await {
+            tracing::warn!(%error, "retour au premier plan : annonce non relancée");
+        }
+        // Refusé quand la synchronisation est en pause : rien à rattraper
+        if let Err(error) = self.engine.sync_now().await {
+            tracing::debug!(%error, "retour au premier plan : pas de rattrapage");
+        }
     }
 
     /// Fermeture de l'application : connexions, écoute, annonce et surveillance arrêtées.

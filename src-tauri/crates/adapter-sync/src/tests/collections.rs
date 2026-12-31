@@ -10,7 +10,7 @@ use app::ports::collection_sync::{
 use app::ports::sync::SyncEvent;
 use domain::uuid::Uuid;
 
-use super::support::{Device, device, eventually, link, share, space};
+use super::support::{Device, contents, device, eventually, link, phone, share, space, write_note};
 use crate::MemoryNetwork;
 
 /// Le profil de A qui porte la collection.
@@ -34,8 +34,12 @@ fn root(name: &str) -> PathBuf {
 }
 
 async fn pair() -> Pair {
+    pair_with(device).await
+}
+
+async fn pair_with(receiver: fn(&std::sync::Arc<MemoryNetwork>, &str) -> Device) -> Pair {
     let network = MemoryNetwork::new();
-    let (a, b) = (device(&network, "A"), device(&network, "B"));
+    let (a, b) = (device(&network, "A"), receiver(&network, "B"));
     a.profiles.add(PROFILE);
     b.profiles.add(TARGET);
     link(&a, &b);
@@ -130,6 +134,26 @@ impl Pair {
 
 fn text(device: &Device, root: &Path, path: &str) -> Option<String> {
     device.disk.text(root, path)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_phone_is_never_offered_a_collection_but_still_syncs_notes() {
+    let pair = pair_with(phone).await;
+    let notes = pair.a.create_space("shared", space(7));
+    share(&pair.a, "shared", &pair.b, "shared");
+    pair.start().await;
+    pair.offer().await;
+
+    // Une note écrite après la proposition arrive : la session a eu l'occasion de la transmettre
+    write_note(&notes, "après la proposition");
+    pair.a.engine.local_change(&"shared".to_owned());
+    eventually("note reçue par le téléphone", || {
+        contents(&pair.b.store("shared")) == ["après la proposition"]
+    })
+    .await;
+
+    assert!(pair.pending().is_empty());
+    assert!(pair.b_files().is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

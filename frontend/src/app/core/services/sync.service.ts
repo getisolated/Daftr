@@ -1,10 +1,11 @@
 import { Injectable, OnDestroy, computed, effect, inject, signal, untracked } from '@angular/core';
 import { I18nService } from '../i18n/i18n.service';
 import {
-  DeviceRemoved, InitialSyncDone, LinkedDevice, NotesSynced, PairingTicket, ProfileReceived, ProfileShares, SyncOverview, SyncStatus, TrustedDevice,
+  DeviceRemoved, InitialSyncDone, LinkedDevice, NotesSynced, PairingTicket, ProfileOffer, ProfileOffers, ProfileReceived, ProfileShares, SyncOverview,
+  SyncStatus, TrustedDevice,
 } from '../models/sync.model';
 import { profileDisplayName } from '../utils/profile.util';
-import { syncErrorMessage, syncIndicator } from '../utils/sync.util';
+import { nextProfileOffer, profileOfferKey, syncErrorMessage, syncIndicator } from '../utils/sync.util';
 import { ProfilesService } from './profiles.service';
 import { SettingsService } from './settings.service';
 import { SyncBridgeService } from './sync-bridge.service';
@@ -39,6 +40,13 @@ export class SyncService implements OnDestroy {
   private readonly _pairingRenewed = signal(false);
   private readonly _profileShares = signal<ProfileShares | null>(null);
   private readonly _screenOpen = signal(false);
+  private readonly _profileOffers = signal<ProfileOffers | null>(null);
+  /** Offers put off by the user ("Later"), by key: asked again when the screen opens. */
+  private readonly postponedOffers = signal<ReadonlySet<string>>(new Set());
+  /** A pushed list is newer than the one of a pending `sync_profile_offers`. */
+  private offersPushed = false;
+  /** Shows the latest list only. */
+  private offersToken = 0;
   private readonly notesSyncedListeners = new Set<(event: NotesSynced) => void>();
   private readonly unsubscribers: (() => void)[];
   /** A pushed status is newer than the one of a pending `sync_state`. */
@@ -64,6 +72,10 @@ export class SyncService implements OnDestroy {
   readonly profileShares = this._profileShares.asReadonly();
   /** The "Synchronization" screen is open. */
   readonly screenOpen = this._screenOpen.asReadonly();
+  /** The profile shared by another device to ask about now; `null` without one. */
+  readonly profileOffer = computed<ProfileOffer | null>(() => nextProfileOffer(this._profileOffers(), this.postponedOffers()));
+  /** The current profile when it can receive an offer (not synchronized yet). */
+  readonly offerCurrentProfileId = computed<string | null>(() => this._profileOffers()?.currentProfileId ?? null);
 
   constructor() {
     this.unsubscribers = [
@@ -72,6 +84,7 @@ export class SyncService implements OnDestroy {
       this.bridge.onInitialDone(event => void this.onInitialDone(event)),
       this.bridge.onDeviceLinked(device => void this.onDeviceLinked(device)),
       this.bridge.onDeviceRemoved(event => void this.onDeviceRemoved(event)),
+      this.bridge.onProfileOffers(offers => void this.onProfileOffers(offers)),
       this.bridge.onProfileReceived(event => void this.onProfileReceived(event)),
       this.bridge.onPairing(state => this.onPairingTicket(state.active ? state.ticket : null)),
     ];
@@ -81,6 +94,8 @@ export class SyncService implements OnDestroy {
       this.deviceSettings();
       untracked(() => { void this.refresh(); });
     });
+    // An offer may have arrived before the window (start, switch of profile)
+    void this.loadProfileOffers();
   }
 
   ngOnDestroy(): void {
@@ -133,6 +148,7 @@ export class SyncService implements OnDestroy {
   }
 
   openScreen(): void {
+    this.postponedOffers.set(new Set());
     this._screenOpen.set(true);
   }
 
@@ -149,10 +165,20 @@ export class SyncService implements OnDestroy {
     }
   }
 
-  /** Ticks or unticks a profile for a device: the device gets a clone of it, or stops receiving it. */
+  /** Ticks or unticks a profile for a device: its user chooses where it goes, or it stops receiving it. */
   async setProfileShared(profileId: string, deviceKey: string, shared: boolean): Promise<void> {
     this._profileShares.set(await this.bridge.setProfileShared(profileId, deviceKey, shared));
     await this.reloadDevices();
+  }
+
+  /** Receives an offered profile into `profileId`, or into a new profile of the same name when `null`. */
+  async answerProfileOffer(offer: ProfileOffer, profileId: string | null): Promise<void> {
+    await this.bridge.answerProfileOffer(offer.device.key, offer.spaceId, profileId);
+  }
+
+  /** "Later": the offer is asked again when the screen opens. */
+  postponeProfileOffer(offer: ProfileOffer): void {
+    this.postponedOffers.update(keys => new Set(keys).add(profileOfferKey(offer)));
   }
 
   /** "Link a device": opens the pairing mode, which only links the two devices. */
@@ -178,7 +204,15 @@ export class SyncService implements OnDestroy {
 
   /** "Link to a device": the code shown by the other device, and its address when it is not found on the network. */
   async pair(code: string, address: string | null): Promise<void> {
-    const device = await this.bridge.pair(code, address);
+    await this.linked(await this.bridge.pair(code, address));
+  }
+
+  /** "Scan the QR code" of a phone. */
+  async pairWithQr(content: string): Promise<void> {
+    await this.linked(await this.bridge.pairWithQr(content));
+  }
+
+  private async linked(device: LinkedDevice): Promise<void> {
     this.noticeLinked(device);
     await Promise.all([this.refresh(), this.reloadDevices()]);
   }
@@ -224,18 +258,19 @@ export class SyncService implements OnDestroy {
     await Promise.all([this.refresh(), this.reloadDevices(), this.loadProfileShares()]);
   }
 
-  /** A profile shared by another device arrived as a clone (or merged into the default one): the toast offers to switch to it. */
+  /** A profile shared by another device arrived, new or merged into an existing one: the toast offers to switch to it. */
   private async onProfileReceived(event: ProfileReceived): Promise<void> {
     await Promise.all([this.profiles.load(), this.loadProfileShares()]);
 
-    // A merge keeps the local default profile, which may have no name of its own
+    // A merge keeps the local profile, which may have no name of its own
     const name = event.name || this.i18n.t('profiles.defaultName');
     const key = event.merged ? 'sync.toast.profileMerged' : 'sync.toast.profileReceived';
 
-    this.toasts.show(this.i18n.t(key, { name, device: event.device.name }), {
-      label: this.i18n.t('sync.toast.switch'),
-      run: () => void this.switchToReceived(event.profileId),
-    });
+    const action = event.profileId === this.profiles.activeId()
+      ? null
+      : { label: this.i18n.t('sync.toast.switch'), run: () => void this.switchToReceived(event.profileId) };
+
+    this.toasts.show(this.i18n.t(key, { name, device: event.device.name }), action);
   }
 
   private async switchToReceived(profileId: string): Promise<void> {
@@ -245,6 +280,41 @@ export class SyncService implements OnDestroy {
     } catch (error) {
       console.error('[Sync] Switch to the received profile failed:', error);
       this.toasts.show(this.i18n.t('sync.toast.switchFailed'));
+    }
+  }
+
+  private async onProfileOffers(offers: ProfileOffers): Promise<void> {
+    this.offersPushed = true;
+    await this.showProfileOffers(offers);
+  }
+
+  /** The profiles are read first: the question names the current one. */
+  private async showProfileOffers(offers: ProfileOffers | null): Promise<void> {
+    const token = ++this.offersToken;
+
+    if (offers?.offers.length) {
+      try {
+        await this.profiles.load();
+      } catch (error) {
+        console.error('[Sync] Profiles not read:', error);
+      }
+    }
+
+    // A newer list may have come meanwhile
+    if (token === this.offersToken) {
+      this._profileOffers.set(offers);
+    }
+  }
+
+  private async loadProfileOffers(): Promise<void> {
+    try {
+      const offers = await this.bridge.profileOffers();
+
+      if (!this.offersPushed) {
+        await this.showProfileOffers(offers);
+      }
+    } catch (error) {
+      console.error('[Sync] Profile offers not read:', error);
     }
   }
 

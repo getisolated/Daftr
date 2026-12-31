@@ -3,4 +3,4 @@
 /**
  * Type d'un appareil, pour son icône.
  */
-export type DeviceKindDto = "unknown" | "laptop" | "desktop";
+export type DeviceKindDto = "unknown" | "laptop" | "desktop" | "phone";

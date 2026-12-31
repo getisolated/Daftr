@@ -55,6 +55,14 @@ preferredDarkTheme: string,
  */
 preferredLightTheme: string, 
 /**
+ * Zoom de la fenêtre principale, en pourcentage.
+ */
+zoomPercent: number, 
+/**
+ * Taille du texte sur téléphone, en pourcentage.
+ */
+textSizePercent: number, 
+/**
  * Mises à jour automatiques.
  */
 autoUpdate: boolean, 

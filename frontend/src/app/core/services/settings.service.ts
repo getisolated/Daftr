@@ -13,6 +13,8 @@ export class SettingsService implements OnDestroy {
   private readonly _isOpen = signal(false);
   private readonly _loaded = signal(false);
   private readonly _openedCategory = signal<string | null>(null);
+  private readonly _page = signal<string | null>(null);
+  private readonly _returned = signal(false);
   private readonly unsubscribers: (() => void)[];
 
   readonly settings = this._settings.asReadonly();
@@ -21,6 +23,10 @@ export class SettingsService implements OnDestroy {
   readonly loaded = this._loaded.asReadonly();
   /** Category the editor scrolls to when it opens (`openAt`), `null` for the top. */
   readonly openedCategory = this._openedCategory.asReadonly();
+  /** On a phone, the category shown alone; `null` for the list of the categories. */
+  readonly page = this._page.asReadonly();
+  /** The list of the categories is shown again after one of them: its transition goes backwards. */
+  readonly returned = this._returned.asReadonly();
   /** Accelerator in effect for every rebindable in-app shortcut, by shortcut id (defaults depend on the platform). */
   readonly appShortcuts = computed(() => resolveAppShortcuts(this._settings().appShortcuts, this.platform));
 
@@ -62,16 +68,31 @@ export class SettingsService implements OnDestroy {
 
   open(): void {
     this._openedCategory.set(null);
+    this._returned.set(false);
+    this._page.set(null);
     this._isOpen.set(true);
   }
 
   /** Opens the settings on a category (translation key of its title, e.g. the sync indicator). */
   openAt(category: string): void {
     this._openedCategory.set(category);
+    this._page.set(category);
     this._isOpen.set(true);
   }
 
   close(): void { this._isOpen.set(false); }
+
+  openPage(category: string): void { this._page.set(category); }
+
+  /** From a category to the list of the categories, then out of the settings. */
+  back(): void {
+    if (this._page() === null) {
+      this.close();
+    } else {
+      this._page.set(null);
+      this._returned.set(true);
+    }
+  }
 
   ngOnDestroy(): void {
     this.unsubscribers.forEach(unsubscribe => unsubscribe());

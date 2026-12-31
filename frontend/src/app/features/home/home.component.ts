@@ -2,8 +2,8 @@ import {
   Component, inject, signal, computed, ChangeDetectionStrategy
 } from '@angular/core';
 
-import { FoldersService } from '../../core/services/folders.service';
-import { CollectionsService } from '../../core/services/collections.service';
+import { CompactLayoutService } from '../../core/services/compact-layout.service';
+import { HomeTitleService } from '../../core/services/home-title.service';
 import { SidebarStateService } from '../../core/services/sidebar-state.service';
 import { NotesService } from '../../core/services/notes.service';
 import { TabsService } from '../../core/services/tabs.service';
@@ -45,7 +45,11 @@ import { ContextMenuComponent, ContextMenuEntry } from '../../shared/context-men
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
               <polyline points="14 2 14 8 20 8"/>
             </svg>
+            @if (compactLayout.compact()) {
+              <p>{{ i18n.t('workspace.mobile.noNotes') }}</p>
+            } @else {
             <p>{{ i18n.t('workspace.home.emptyBefore') }} <kbd>{{ shortcutLabel('note.new') }}</kbd> {{ i18n.t('workspace.home.emptyAfter') }}</p>
+            }
           </div>
         }
         @for (note of filteredNotes(); track note.id) {
@@ -56,6 +60,11 @@ import { ContextMenuComponent, ContextMenuEntry } from '../../shared/context-men
             tabindex="0"
             (keydown.enter)="openNote(note)"
           >
+            @if (compactLayout.compact()) {
+              <svg class="note-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+              </svg>
+            }
             <div class="note-main">
               <span class="note-title">{{ displayTitle(note) }}</span>
               @if (note.tags.length > 0) {
@@ -94,28 +103,14 @@ export class HomeComponent {
   private notesService = inject(NotesService);
   private settingsService = inject(SettingsService);
   private tabsService = inject(TabsService);
-  private foldersService = inject(FoldersService);
   private sidebarState = inject(SidebarStateService);
-  private readonly collections = inject(CollectionsService);
+  protected readonly compactLayout = inject(CompactLayoutService);
   private layout = inject(LayoutService);
 
   readonly view = this.layout.homeView;
 
   /** The folder (and the tag) selected in the sidebar drive what is listed here. */
-  readonly title = computed(() => {
-    const collection = this.collections.selectedState();
-
-    if (collection) {
-      return collection.label;
-    }
-
-    const folderId = this.sidebarState.selectedFolderId();
-    const tag = this.sidebarState.activeTag();
-    const allNotes = this.i18n.t('workspace.home.allNotes');
-    const base = folderId === null ? allNotes : (this.foldersService.getById(folderId)?.name ?? allNotes);
-
-    return tag ? `${base} · #${tag}` : base;
-  });
+  readonly title = inject(HomeTitleService).title;
 
   readonly filteredNotes = computed<NotePreview[]>(() => {
     const tag = this.sidebarState.activeTag();
@@ -151,6 +146,12 @@ export class HomeComponent {
   onNoteContextMenu(event: MouseEvent, note: NotePreview): void {
     event.preventDefault();
     event.stopPropagation();
+
+    // A phone shows every action of the note here: the sidebar is out of sight
+    if (this.compactLayout.compact()) {
+      this.compactLayout.requestNoteMenu({ noteId: note.id, x: event.clientX, y: event.clientY });
+      return;
+    }
 
     const deleteIcon = 'M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2';
 

@@ -1,3 +1,17 @@
+@if (selecting()) {
+  <div class="selection-bar">
+    <button type="button" (click)="clearSelection()" [attr.aria-label]="i18n.t('common.cancel')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <span>{{ i18n.plural('sidebar.count.selected', selection().size) }}</span>
+    <button type="button" (click)="moveSelection()" [attr.aria-label]="i18n.t('sidebar.menu.moveTo')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2zM9 13h6M12 10l3 3-3 3"/></svg>
+    </button>
+    <button type="button" class="danger" (click)="deleteSelection()" [attr.aria-label]="i18n.t('common.delete')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+    </button>
+  </div>
+} @else {
 <div class="toolbar">
   <span class="toolbar-title">{{ i18n.t('common.notes') }}</span>
   <div class="toolbar-actions">
@@ -23,6 +37,7 @@
     </button>
   </div>
 </div>
+}
 
 <div
   class="tree"
@@ -36,7 +51,7 @@
 >
   <div
     class="row all-notes"
-    [class.selected]="selectedFolderId() === null && activeNoteId() === null && !collectionSelected()"
+    [class.selected]="selectedFolderId() === null && activeNoteId() === null && !collectionSelected() && !selecting()"
     tabindex="0"
     (click)="selectAllNotes()"
     (keydown.enter)="selectAllNotes()"
@@ -74,7 +89,7 @@
         [style.--indent]="(24 + row.depth * 14) + 'px'"
         [attr.data-line]="lineSide('f' + row.node.folder.id)"
         tabindex="0"
-        [attr.draggable]="!row.node.folder.isDefault && editingFolderId() !== row.node.folder.id"
+        [attr.draggable]="draggable && !row.node.folder.isDefault && editingFolderId() !== row.node.folder.id"
         (click)="onFolderClick(row.node, $event)"
         (keydown.enter)="onFolderClick(row.node)"
         (keydown.f2)="onFolderKeydown($event, row.node, 'F2')"
@@ -124,7 +139,7 @@
         [style.--indent]="(24 + row.depth * 14) + 'px'"
         [attr.data-line]="lineSide('n' + row.note.id)"
         tabindex="0"
-        draggable="true"
+        [attr.draggable]="draggable"
         (click)="openNote(row.note, $event)"
         (keydown.enter)="openNote(row.note)"
         (keydown.delete)="onNoteKeydown($event, row.note)"
@@ -154,7 +169,7 @@
       style="padding-left: 8px; --indent: 24px"
       [attr.data-line]="lineSide('n' + note.id)"
       tabindex="0"
-      draggable="true"
+      [attr.draggable]="draggable"
       (click)="openNote(note, $event)"
       (keydown.enter)="openNote(note)"
       (keydown.delete)="onNoteKeydown($event, note)"
@@ -175,8 +190,10 @@
 </div>
 
 <!-- Folders and files of the disk, apart from the notes -->
-<app-section-splitter key="collections" />
-<app-collections-section />
+@if (can.collections) {
+  <app-section-splitter key="collections" />
+  <app-collections-section />
+}
 
 @if (tags().length > 0) {
   <app-section-splitter key="tags" />
@@ -233,6 +250,8 @@
 
 @if (ctxMenu(); as menu) {
   <app-context-menu
+    animate.leave="sheet-leave"
+    [heading]="menuHeading()"
     [items]="menu.items"
     [x]="menu.x"
     [y]="menu.y"
@@ -243,6 +262,7 @@
 
 @if (moveTargets(); as targets) {
   <app-move-to-dialog
+    animate.leave="sheet-leave"
     [title]="targets.length > 1 ? i18n.t('sidebar.moveTo.titleMany', { count: targets.length }) : i18n.t('sidebar.moveTo.title')"
     [options]="moveOptions()"
     (chosen)="onMoveToChosen($event)"
@@ -252,6 +272,7 @@
 
 @if (colorPicker(); as picker) {
   <app-color-picker
+    animate.leave="dialog-leave"
     [value]="picker.value"
     [x]="picker.x"
     [y]="picker.y"
@@ -262,6 +283,7 @@
 
 @if (dialogView(); as view) {
   <app-confirm-dialog
+    animate.leave="dialog-leave"
     [title]="view.title"
     [message]="view.message"
     [actions]="view.actions"

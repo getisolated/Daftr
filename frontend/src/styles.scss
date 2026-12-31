@@ -1,3 +1,5 @@
+@use 'styles/compact';
+
 // ── Theme tokens ──────────────────────────────────────────────────────────────
 // Dark is the default (no attribute yet = dark); `data-theme` is set on <html> by ThemeService and,
 // before Angular boots, by the inline script of index.html. To add a theme: copy a block below and register it
@@ -11,6 +13,7 @@
 }
 
 :root,
+.theme-swatch[data-theme='dark'],
 :root[data-theme='dark'] {
   color-scheme: dark;
   // Brand colour of the Daftr logotype (settings): white on dark themes, the brand purple on light ones
@@ -85,6 +88,7 @@
 }
 
 // "Default Light Modern"
+.theme-swatch[data-theme='light'],
 :root[data-theme='light'] {
   color-scheme: light;
   --daftr-brand: #5b3fa3;
@@ -151,6 +155,7 @@
 }
 
 // Solarized Light (Ethan Schoonover's palette)
+.theme-swatch[data-theme='solarized-light'],
 :root[data-theme='solarized-light'] {
   color-scheme: light;
   --daftr-brand: #5b3fa3;
@@ -217,6 +222,7 @@
 }
 
 // Composed for the app: lavender-tinted whites, violet accents
+.theme-swatch[data-theme='violet-light'],
 :root[data-theme='violet-light'] {
   color-scheme: light;
   --daftr-brand: #5b3fa3;
@@ -283,6 +289,7 @@
 }
 
 // GitHub Light (Primer)
+.theme-swatch[data-theme='github-light'],
 :root[data-theme='github-light'] {
   color-scheme: light;
   --daftr-brand: #5b3fa3;
@@ -349,6 +356,7 @@
 }
 
 // GitHub Dark Dimmed (Primer)
+.theme-swatch[data-theme='github-dark-dimmed'],
 :root[data-theme='github-dark-dimmed'] {
   color-scheme: dark;
   --daftr-brand: #ffffff;
@@ -591,4 +599,12 @@ html.overlay-mode body {
 
 ::highlight(daftr-find-current) {
   background-color: rgba(255, 213, 0, 0.4);
+}
+
+// Scanning a QR code: the camera is drawn behind the webview, only the page of the scan stays over it
+html.scanning {
+  &, body, app-sync-screen .dialog { background: transparent !important; }
+  body * { visibility: hidden !important; }
+  app-sync-screen .dialog, app-sync-screen .dialog * { visibility: visible !important; }
+  app-sync-screen .header { background: var(--daftr-bg); }
 }

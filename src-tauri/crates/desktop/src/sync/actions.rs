@@ -7,19 +7,19 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use adapter_sync::{Fingerprint, LinkedDevice, PairingState, PairingTicket};
+use adapter_sync::{Fingerprint, LinkedDevice, OfferTarget, PairingState, PairingTicket};
 use app::AppResult;
 use app::ports::sync::{SyncProfiles, SyncStore};
 use app::ports::trust::{TrustStore, TrustedDevice};
 use domain::i18n::{MessageKey, message};
 use domain::profile::ProfileId;
 use domain::settings::AppSettings;
-use domain::sync::{DeviceKey, DeviceKind, PairingCode};
+use domain::sync::{DeviceKey, DeviceKind, PairingCode, SpaceId};
 use presentation::IpcResult;
 use presentation::dto::{
-    LinkedDeviceDto, PairingStateDto, PairingTicketDto, ProfileShareDeviceDto, ProfileShareDto,
-    ProfileSharesDto, ProfileSyncDto, SharedProfileDto, SpaceDeviceDto, SyncStateDto,
-    SyncedProfileDto, TrustedDeviceDto,
+    LinkedDeviceDto, PairingStateDto, PairingTicketDto, ProfileOfferDto, ProfileOffersDto,
+    ProfileShareDeviceDto, ProfileShareDto, ProfileSharesDto, ProfileSyncDto, SharedProfileDto,
+    SpaceDeviceDto, SyncStateDto, SyncedProfileDto, TrustedDeviceDto,
 };
 use presentation::sync::linked_device;
 
@@ -138,9 +138,16 @@ impl SyncState {
         Ok(linked_device(&key, &name))
     }
 
+    /// « Se lier à un appareil » par le contenu de son QR code.
+    pub async fn pair_with_qr(&self, content: &str) -> IpcResult<LinkedDeviceDto> {
+        let LinkedDevice { key, name } =
+            self.engine.pair_with_qr(content).await.map_err(ipc_error)?;
+        Ok(linked_device(&key, &name))
+    }
+
     /// Partage le profil avec l'appareil (`shared`) ou arrête de le partager. Partager crée
-    /// l'espace du profil au besoin et le propose à l'appareil, qui en crée un clone sans rien
-    /// demander ; arrêter le retire de l'espace (ce que l'appareil a déjà copié lui reste).
+    /// l'espace du profil au besoin et le propose à l'appareil, dont l'utilisateur choisit où le
+    /// recevoir ; arrêter le retire de l'espace (ce que l'appareil a déjà copié lui reste).
     pub async fn set_profile_shared(
         &self,
         profile: ProfileId,
@@ -162,6 +169,41 @@ impl SyncState {
                 .map_err(ipc_error)?;
         }
         self.profile_shares().await
+    }
+
+    /// Les profils reçus qui attendent que l'utilisateur choisisse où les mettre.
+    pub async fn profile_offers(&self) -> IpcResult<ProfileOffersDto> {
+        let offers = self
+            .engine
+            .pending_profiles()
+            .into_iter()
+            .map(|pending| ProfileOfferDto {
+                space_id: pending.offer.space_id.to_string(),
+                name: pending.offer.name,
+                device: linked_device(&pending.device, &pending.device_name),
+            })
+            .collect();
+        let current = self
+            .on_profiles(DesktopSyncProfiles::current_profile_to_merge)
+            .await?;
+        Ok(ProfileOffersDto {
+            offers,
+            current_profile_id: current.map(|profile| profile.as_str().to_owned()),
+        })
+    }
+
+    /// Reçoit un profil proposé dans `profile`, ou dans un nouveau profil du même nom.
+    pub async fn answer_profile_offer(
+        &self,
+        device: DeviceKey,
+        space: SpaceId,
+        profile: Option<ProfileId>,
+    ) -> IpcResult<()> {
+        let target = profile.map_or(OfferTarget::NewProfile, OfferTarget::Existing);
+        self.engine
+            .answer_profile_offer(device, space, target)
+            .await
+            .map_err(ipc_error)
     }
 
     /// Le partage de chaque profil avec chaque appareil de confiance non révoqué.
@@ -201,7 +243,7 @@ impl SyncState {
         settings: &AppSettings,
     ) -> IpcResult<()> {
         let device_name = self.device_name(settings);
-        let default_name = message(settings.language, MessageKey::SyncDefaultSpaceName);
+        let default_name = message(settings.language, MessageKey::SyncDefaultProfileName);
         self.on_profiles(move |all| {
             for profile in &profiles {
                 let name = all.profile_name(profile)?;

@@ -20,13 +20,25 @@ export const EN_EDITOR = {
 
   // Context menu of the editor
   'editor.menu.toggleDraft': 'Toggle draft',
-  'editor.menu.table.insertRowBelow': 'Insert row below',
-  'editor.menu.table.deleteRow': 'Delete row',
-  'editor.menu.table.insertColumnRight': 'Insert column right',
-  'editor.menu.table.deleteColumn': 'Delete column',
-  'editor.menu.table.alignLeft': 'Align column left',
-  'editor.menu.table.alignCenter': 'Align column center',
-  'editor.menu.table.alignRight': 'Align column right',
+  'editor.menu.table.insert': 'Insert',
+  'editor.menu.table.insertColumnRight': 'Column right',
+  'editor.menu.table.insertRowBelow': 'Row below',
+  'editor.menu.table.delete': 'Delete',
+  'editor.menu.table.deleteColumn': 'Column',
+  'editor.menu.table.deleteRow': 'Row',
+  'editor.menu.table.move': 'Move',
+  'editor.menu.table.moveColumnLeft': 'Column left',
+  'editor.menu.table.moveColumnRight': 'Column right',
+  'editor.menu.table.moveRowUp': 'Row up',
+  'editor.menu.table.moveRowDown': 'Row down',
+  'editor.menu.table.align': 'Align column',
+  'editor.menu.table.alignLeft': 'Left',
+  'editor.menu.table.alignCenter': 'Center',
+  'editor.menu.table.alignRight': 'Right',
+
+  // "+" buttons around a table
+  'editor.table.insertRowHere': 'Insert a row here',
+  'editor.table.insertColumnHere': 'Insert a column here',
 
   // Copy / export menu (notes and folders)
   'editor.export.exportAs': 'Export as',
@@ -66,6 +78,8 @@ export const EN_EDITOR = {
   'editor.breadcrumbs.label': 'Path of the note',
 
   // Formatting bar
+  'editor.formatBar.undo': 'Undo',
+  'editor.formatBar.redo': 'Redo',
   'editor.formatBar.label': 'Formatting',
   'editor.formatBar.style': 'Style',
   'editor.formatBar.group.text': 'Text',
@@ -140,6 +154,9 @@ export const EN_EDITOR = {
   // Widgets drawn in the editor
   'editor.link.broken': 'Link target not found',
   'editor.link.hint': '{key} + Click to open the link',
+  'editor.link.open': 'Open link',
+  'editor.formatBar.table': 'Table',
+  'editor.formatBar.nextCell': 'Next cell',
   'editor.draft.confirm': 'Confirm',
   'editor.draft.discard': 'Discard',
   'editor.quickNote.edit': 'Edit',

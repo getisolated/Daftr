@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { EditorState } from '@codemirror/state';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { ensureSyntaxTree } from '@codemirror/language';
-import { linkTargetAt } from '../src/app/shared/codemirror/link-navigation';
+import { linkTargetAt, linkTargetAtCaret } from '../src/app/shared/codemirror/link-navigation';
 
 function stateOf(doc: string): EditorState {
   const state = EditorState.create({ doc, extensions: [markdown({ base: markdownLanguage })] });
@@ -39,5 +39,21 @@ describe('linkTargetAt', () => {
 
   it('gives nothing out of a link', () => {
     expect(linkTargetAt(stateOf(doc), doc.indexOf('and'))).toBeNull();
+  });
+});
+
+describe('linkTargetAtCaret', () => {
+  const doc = 'see note://12 end';
+  const caret = (anchor: number, head = anchor): string | null =>
+    linkTargetAtCaret(stateOf(doc).update({ selection: { anchor, head } }).state);
+
+  it('gives the link the caret is in, or right after', () => {
+    expect(caret(doc.indexOf('note') + 2)).toBe('note://12');
+    expect(caret(doc.indexOf(' end'))).toBe('note://12');
+  });
+
+  it('gives nothing outside a link or with a selection', () => {
+    expect(caret(1)).toBeNull();
+    expect(caret(4, 9)).toBeNull();
   });
 });

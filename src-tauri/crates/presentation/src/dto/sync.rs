@@ -131,6 +131,8 @@ pub enum DeviceKindDto {
     Laptop,
     /// Ordinateur fixe.
     Desktop,
+    /// Téléphone ou tablette.
+    Phone,
 }
 
 impl From<DeviceKind> for DeviceKindDto {
@@ -139,6 +141,7 @@ impl From<DeviceKind> for DeviceKindDto {
             DeviceKind::Unknown => Self::Unknown,
             DeviceKind::Laptop => Self::Laptop,
             DeviceKind::Desktop => Self::Desktop,
+            DeviceKind::Phone => Self::Phone,
         }
     }
 }
@@ -291,21 +294,43 @@ pub struct DeviceRemovedDto {
     pub device: LinkedDeviceDto,
 }
 
-/// Un profil partagé accepté d'office, clone du profil d'un autre appareil (événement
-/// `sync:profile-received`). L'interface affiche « Profil “X” reçu depuis A » avec un bouton
-/// pour basculer dessus.
+/// Un profil proposé par un autre appareil : rien n'est reçu avant le choix de l'utilisateur.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ProfileOfferDto {
+    /// Espace du profil : avec l'appareil, l'identifiant de la proposition.
+    pub space_id: String,
+    /// Nom du profil, celui que prendrait un nouveau profil.
+    pub name: String,
+    /// L'appareil qui le partage.
+    pub device: LinkedDeviceDto,
+}
+
+/// Les profils en attente d'un choix (`sync_profile_offers`, événement `sync:profile-offers`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ProfileOffersDto {
+    /// Les propositions, dans l'ordre d'arrivée.
+    pub offers: Vec<ProfileOfferDto>,
+    /// Le profil courant, s'il peut recevoir une proposition (pas encore synchronisé).
+    pub current_profile_id: Option<String>,
+}
+
+/// Un profil partagé par un autre appareil est arrivé (événement `sync:profile-received`).
+/// L'interface affiche « Profil “X” reçu depuis A » avec un bouton pour basculer dessus.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ProfileReceivedDto {
-    /// Le profil créé ici.
+    /// Le profil qui l'a reçu ici.
     pub profile_id: String,
     /// Son nom (celui du profil d'origine, ou le nom par défaut de l'application).
     pub name: String,
     /// L'appareil qui l'a partagé.
     pub device: LinkedDeviceDto,
-    /// Le profil par défaut de l'autre appareil a été fusionné avec le profil par défaut d'ici
-    /// (aucun profil créé) : `profile_id` est alors le profil existant.
+    /// Il a été fusionné avec un profil existant, `profile_id` (aucun profil créé).
     pub merged: bool,
 }
 

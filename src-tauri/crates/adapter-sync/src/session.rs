@@ -12,7 +12,7 @@ use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
 use std::sync::Arc;
 
-use app::ports::sync::{Applied, SyncEvent};
+use app::ports::sync::{Applied, ProfileOffer, SyncEvent};
 use app::ports::trust::{TrustOrigin, TrustedDevice};
 use domain::sync::{DeviceKey, DeviceKind, DeviceName, SpaceId};
 use domain::uuid::Uuid;
@@ -77,6 +77,7 @@ pub(crate) fn spawn<P: ProfileKey>(
         rounds: HashMap::new(),
         offered: HashMap::new(),
         snapshots_sent: HashSet::new(),
+        held: HashMap::new(),
         accepted: HashMap::new(),
         remote_features: 0,
         shares: HashMap::new(),
@@ -113,6 +114,8 @@ struct Session<P: ProfileKey> {
     offered: HashMap<SpaceId, P>,
     /// Espaces dont nous avons envoyé le contenu, en attente d'acquittement.
     snapshots_sent: HashSet<SpaceId>,
+    /// Offres reçues, en attente du choix de l'utilisateur.
+    held: HashMap<SpaceId, ProfileOffer>,
     /// Offres acceptées dont nous recevons le contenu.
     accepted: HashMap<SpaceId, Incoming>,
     /// Fonctionnalités annoncées par l'appareil distant.
@@ -167,6 +170,7 @@ impl<P: ProfileKey> Session<P> {
 
     fn finish(self, end: End) {
         let current = self.shared.unregister_session(&self.remote, self.id);
+        self.shared.offers_disconnected(&self.remote);
         self.shared.collections_disconnected(&self.remote);
         self.shared.publish_status();
         if let End::Failed(error) = end {
@@ -251,6 +255,10 @@ impl<P: ProfileKey> Session<P> {
                 None => Ok(()),
             },
             Command::SendOffers => self.send_offers().await,
+            Command::AcceptOffer(space) => match self.held.remove(&space) {
+                Some(offer) => self.accept_offer(offer).await,
+                None => Ok(()),
+            },
             Command::CollectionsChanged => self.sync_collections().await,
             Command::ShareChanged(share) => self.share_changed(share).await,
             Command::CollectionAnswer { share, accepted } => {
@@ -298,12 +306,16 @@ impl<P: ProfileKey> Session<P> {
             .stores
             .run(move |profiles| stores::shared_spaces(profiles, &remote))
             .await?;
+        let mut features = FEATURE_PROFILE_INFO | FEATURE_REMOVED;
+        if self.shared.config.collections {
+            features |= FEATURE_COLLECTIONS;
+        }
         let hello = Hello {
             protocol: PROTOCOL_VERSION,
             name: self.shared.state().device_name.as_str().to_owned(),
             spaces: spaces.keys().map(|space| *space.as_bytes()).collect(),
             kind: self.shared.config.device_kind,
-            features: FEATURE_COLLECTIONS | FEATURE_PROFILE_INFO | FEATURE_REMOVED,
+            features,
         };
         self.send(&Message::Hello(hello)).await?;
 

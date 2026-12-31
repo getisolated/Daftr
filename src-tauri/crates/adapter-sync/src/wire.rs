@@ -124,12 +124,14 @@ const HELLO_FIELDS: usize = 5;
 const KIND_UNKNOWN: u8 = 0;
 const KIND_LAPTOP: u8 = 1;
 const KIND_DESKTOP: u8 = 2;
+const KIND_PHONE: u8 = 3;
 
 fn kind_code(kind: DeviceKind) -> u8 {
     match kind {
         DeviceKind::Unknown => KIND_UNKNOWN,
         DeviceKind::Laptop => KIND_LAPTOP,
         DeviceKind::Desktop => KIND_DESKTOP,
+        DeviceKind::Phone => KIND_PHONE,
     }
 }
 
@@ -137,6 +139,7 @@ fn kind_from_code(code: u8) -> DeviceKind {
     match code {
         KIND_LAPTOP => DeviceKind::Laptop,
         KIND_DESKTOP => DeviceKind::Desktop,
+        KIND_PHONE => DeviceKind::Phone,
         _ => DeviceKind::Unknown,
     }
 }
@@ -433,7 +436,12 @@ mod tests {
 
     #[test]
     fn hello_carries_the_device_kind() {
-        for kind in [DeviceKind::Unknown, DeviceKind::Laptop, DeviceKind::Desktop] {
+        for kind in [
+            DeviceKind::Unknown,
+            DeviceKind::Laptop,
+            DeviceKind::Desktop,
+            DeviceKind::Phone,
+        ] {
             let message = Message::Hello(hello(kind));
             let bytes = message.encode().unwrap();
             assert_eq!(bytes[0], HELLO_VARIANT);

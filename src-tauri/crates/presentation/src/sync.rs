@@ -7,7 +7,7 @@ use std::net::{IpAddr, SocketAddr};
 use app::ports::sync::{CollectionOffer, SyncEvent};
 use domain::profile::ProfileId;
 use domain::settings::{DEFAULT_SYNC_PORT, SYNC_MAX_PORT, SYNC_MIN_PORT};
-use domain::sync::{DeviceKey, DeviceName, PairingCode};
+use domain::sync::{DeviceKey, DeviceName, PairingCode, SpaceId};
 
 use crate::dto::{
     CollectionProgressDto, DeviceRemovedDto, InitialSyncDoneDto, LinkedDeviceDto, NotesSyncedDto,
@@ -21,6 +21,11 @@ const MAX_ADDRESS_LENGTH: usize = 64;
 /// Clé d'appareil envoyée par le renderer (64 chiffres hexadécimaux).
 pub fn parse_device_key(text: &str) -> IpcResult<DeviceKey> {
     DeviceKey::parse(text.trim()).ok_or_else(|| IpcError::invalid_input("invalid device key"))
+}
+
+/// Espace d'un profil proposé, renvoyé par le renderer (64 chiffres hexadécimaux).
+pub fn parse_space_id(text: &str) -> IpcResult<SpaceId> {
+    SpaceId::parse(text.trim()).ok_or_else(|| IpcError::invalid_input("invalid space id"))
 }
 
 /// Code d'appairage saisi : six chiffres, espaces ignorés.
@@ -91,6 +96,9 @@ pub enum SyncEventDto {
     DeviceLinked(LinkedDeviceDto),
     /// `sync:device-removed`.
     DeviceRemoved(DeviceRemovedDto),
+    /// Les profils en attente d'un choix ont changé : le crate `desktop` relit la liste et émet
+    /// `sync:profile-offers`.
+    ProfileOffersChanged,
     /// `sync:profile-received`.
     ProfileReceived(ProfileReceivedDto),
     /// Nouvelles collections reçues « à configurer » : le crate `desktop` complète chaque
@@ -153,6 +161,7 @@ impl SyncEventDto {
             SyncEvent::DeviceRemoved { device, name } => Self::DeviceRemoved(DeviceRemovedDto {
                 device: linked_device(device, name),
             }),
+            SyncEvent::ProfileOffersChanged => Self::ProfileOffersChanged,
             SyncEvent::ProfileReceived {
                 profile,
                 name,
@@ -216,6 +225,9 @@ mod tests {
         let key = DeviceKey::from_bytes([1; 32]);
         assert_eq!(parse_device_key(&key.to_string()).unwrap(), key);
         assert!(parse_device_key("abc").is_err());
+        let space = SpaceId::from_bytes([2; 32]);
+        assert_eq!(parse_space_id(&space.to_string()).unwrap(), space);
+        assert!(parse_space_id("abc").is_err());
         assert_eq!(parse_pairing_code("123 456").unwrap().as_str(), "123456");
         assert!(parse_pairing_code("12a456").is_err());
     }

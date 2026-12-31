@@ -26,6 +26,8 @@ import { OutlineHeading, extractHeadings, findHeadingByAnchor } from '../../shar
 import { findActiveHeading, revealScrollTop } from '../../core/utils/outline-tracking.util';
 import { linkAnchor } from '../../core/utils/heading-anchor.util';
 import { cursorResync } from '../../shared/codemirror/cursor-resync';
+import { keepCaretInView } from '../../shared/codemirror/keep-caret-in-view';
+import { hiddenSearchPanel } from '../../shared/codemirror/hidden-search-panel';
 import { linkNavigation } from '../../shared/codemirror/link-navigation';
 import { noteLinkCompletion } from '../../shared/codemirror/note-link-completion';
 import { DesktopBridgeService } from '../../core/services/desktop-bridge.service';
@@ -36,6 +38,7 @@ import { TranslationKey } from '../../core/i18n/translations';
 import { NoteExportService } from '../../core/services/note-export.service';
 import { PendingSavesService } from '../../core/services/pending-saves.service';
 import { noteExportMenu } from '../../core/utils/export-menu.util';
+import { TABLE_ACTION_PREFIX, tableMenu } from '../../core/utils/table-menu.util';
 import { FoldersService } from '../../core/services/folders.service';
 import { AppSettings, QUICK_NOTE_TAG } from '../../core/models/settings.model';
 import { slashCommandExtensions, slashPlaceholder } from '../../shared/codemirror/slash-commands';
@@ -46,6 +49,7 @@ import {
   DEFAULT_OCCURRENCE_OPTIONS, OccurrenceOptions, occurrenceSelection, selectAllMatches, selectNextMatch,
 } from '../../shared/codemirror/occurrence-selection';
 import { TableAction, applyTableAction, describeTableAtCursor, formatTableAtCursor, tableExtensions } from '../../shared/codemirror/table-extension';
+import { tableInsertButtons } from '../../shared/codemirror/table-insert-buttons';
 import { NotesService } from '../../core/services/notes.service';
 import { LinkRenameService } from '../../core/services/link-rename.service';
 import { SettingsService } from '../../core/services/settings.service';
@@ -53,6 +57,8 @@ import { FormattingBarService } from '../../core/services/formatting-bar.service
 import { ThemeService } from '../../core/services/theme.service';
 import { TabsService } from '../../core/services/tabs.service';
 import { LayoutService } from '../../core/services/layout.service';
+import { CompactLayoutService } from '../../core/services/compact-layout.service';
+import { ViewportService } from '../../core/services/viewport.service';
 import { acceleratorToCodeMirrorKey } from '../../core/utils/accelerator.util';
 import { Note, QUICK_NOTES_TAB_ID, QUICK_NOTES_TITLE } from '../../core/models/note.model';
 import { CollectionFileRef } from '../../core/models/collection.model';
@@ -61,6 +67,7 @@ import { FileDocsService } from '../../core/services/file-docs.service';
 import {
   CollectionIndex, CollectionTarget, baseName, collectionLinkStatus, folderPage, indexCollection, resolveRelativeLink, resolveRelativePath,
 } from '../../core/utils/collection.util';
+import { ImageRevisions, imageRevision as imageRevisionOf, versionedImageUrl } from '../../core/utils/collection-images.util';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { inDesktop } from '../../core/services/desktop-api';
 import { ImageResolver } from '../../shared/markdown/markdown-renderer';
@@ -75,7 +82,7 @@ import { FindPanelComponent } from '../find/find-panel.component';
 import { PreviewFind } from '../../core/models/find.model';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { translatorFacet } from '../../shared/codemirror/translator';
-import { remoteTransaction } from '../../shared/codemirror/remote-changes';
+import { reloadTransaction, remoteTransaction } from '../../shared/codemirror/remote-changes';
 import { SyncService } from '../../core/services/sync.service';
 import { NotesSynced } from '../../core/models/sync.model';
 import { remoteChangeLabel, remoteDeletionLabel } from '../../core/utils/sync.util';
@@ -83,13 +90,6 @@ import { CollectionConflictBannerComponent } from '../sync/collection-conflict-b
 
 /** The multi-cursor commands of the search keymap are rebindable shortcuts (see buildShortcutsKeymap): their defaults would stay bound. */
 const MULTI_CURSOR_COMMANDS = new Set<Command>([selectNextOccurrence, selectSelectionMatches]);
-
-/** CodeMirror's search needs a panel to keep its matches highlighted: an empty, hidden one (the find panel is the UI). */
-function hiddenSearchPanel(): HTMLElement {
-  const dom = document.createElement('div');
-  dom.hidden = true;
-  return dom;
-}
 
 /** How long the anchor of a followed link waits for the file it opens (a collection file is read from the disk). */
 const CARRIED_ANCHOR_MS = 3000;
@@ -102,6 +102,10 @@ const SAVE_DEBOUNCE_MS = 1000;
 
 /** How long "Changed on <device>" stays after the open note received changes from another device. */
 const REMOTE_CHANGE_BADGE_MS = 8000;
+
+/** Same drawings as in the formatting bar and on the hovered quick note. */
+const ICON_DRAFT = 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z';
+const ICON_CONVERT = 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 18v-6M9 15h6';
 
 @Component({
   selector: 'app-editor',
@@ -181,6 +185,7 @@ const REMOTE_CHANGE_BADGE_MS = 8000;
               [content]="previewContent()"
               [linkStatus]="linkStatusOf()"
               [resolveImage]="imageResolver()"
+              [imageRevisions]="imageRevisions()"
               [scrollRequest]="previewScroll()"
               [find]="previewFind()"
               [headingLines]="previewHeadingLines()"
@@ -194,7 +199,13 @@ const REMOTE_CHANGE_BADGE_MS = 8000;
         @if (find.isOpen()) {
           <app-find-panel />
         } @else if (outlineShown()) {
-          <nav #toc class="toc" [attr.aria-label]="i18n.t('editor.toc.label')">
+          @if (compactLayout.compact()) {
+            <div class="toc-backdrop" animate.leave="veil-leave" (click)="compactLayout.setOutline(false)"></div>
+          }
+          <nav #toc class="toc" animate.leave="sheet-leave" [attr.aria-label]="i18n.t('editor.toc.label')">
+            @if (compactLayout.compact()) {
+              <div class="toc-title">{{ i18n.t('editor.toc.label') }}</div>
+            }
             @for (heading of headings(); track heading.from; let i = $index) {
               <button
                 type="button"
@@ -203,7 +214,7 @@ const REMOTE_CHANGE_BADGE_MS = 8000;
                 [class.toc-h3]="heading.level === 3"
                 [class.active]="i === activeHeading()"
                 [title]="heading.text"
-                (click)="goToHeading(heading)"
+                (click)="goToHeading(heading); compactLayout.setOutline(false)"
               >{{ heading.text }}</button>
             }
           </nav>
@@ -231,6 +242,7 @@ const REMOTE_CHANGE_BADGE_MS = 8000;
     </div>
     @if (ctxMenu(); as menu) {
       <app-context-menu
+        animate.leave="sheet-leave"
         [items]="menu.items"
         [x]="menu.x"
         [y]="menu.y"
@@ -261,6 +273,8 @@ export class EditorComponent implements OnDestroy, OnChanges {
   private fileDocs = inject(FileDocsService);
   private collections = inject(CollectionsService);
   protected readonly layout = inject(LayoutService);
+  protected readonly compactLayout = inject(CompactLayoutService);
+  private readonly touch = inject(ViewportService).mobile;
 
   readonly activeNote = signal<Note | null>(null);
   /** The collection file open, `null` for a note (the conflict banner looks at it). */
@@ -293,7 +307,7 @@ export class EditorComponent implements OnDestroy, OnChanges {
 
   /** The quick notes are a list of short notes: an outline of their headings would mean nothing. Never in zen mode. */
   protected readonly outlineShown = computed(() =>
-    this.settingsService.settings().showOutline && !this.layout.zenMode() && this.headings().length > 0 && this.activeNote()?.id !== QUICK_NOTES_TAB_ID
+    (this.compactLayout.compact() ? this.compactLayout.outlineOpen() : this.settingsService.settings().showOutline) && !this.layout.zenMode() && this.headings().length > 0 && this.activeNote()?.id !== QUICK_NOTES_TAB_ID
   );
 
   /**
@@ -305,7 +319,7 @@ export class EditorComponent implements OnDestroy, OnChanges {
   );
 
   /** Source, preview, or both side by side. Remembered by each tab; a newly opened note takes the mode of the last note shown. */
-  protected readonly viewMode = signal<EditorViewMode>('source');
+  readonly viewMode = signal<EditorViewMode>('source');
   /** A note was shown since the app started: `viewMode` is its mode, not the default one. */
   private noteShown = false;
   private carriedAnchor: { anchor: string; at: number } | null = null;
@@ -364,8 +378,20 @@ export class EditorComponent implements OnDestroy, OnChanges {
     }
     return src => {
       const path = resolveRelativePath(file.path, src);
-      return path ? convertFileSrc(`${file.root}\n${path}`, COLLECTION_FILE_SCHEME) : null;
+
+      if (!path) {
+        return null;
+      }
+      // Untracked: a changed image is patched in the preview (see `imageRevisions`), without rendering the page again
+      const revisions = untracked(() => this.collections.imageRevisions().get(file.root));
+      return versionedImageUrl(convertFileSrc(`${file.root}\n${path}`, COLLECTION_FILE_SCHEME), imageRevisionOf(revisions, path));
     };
+  });
+
+  /** Images of the collection of the open file changed on disk: the preview loads them again. */
+  protected readonly imageRevisions = computed<ImageRevisions | null>(() => {
+    const file = this.fileDocs.refFor(this.activeNote()?.id ?? null);
+    return (file && this.collections.imageRevisions().get(file.root)) || null;
   });
 
   /** Whether a link target exists, shared by the editor decorations and the preview. */
@@ -411,8 +437,14 @@ export class EditorComponent implements OnDestroy, OnChanges {
       if (toc) this.revealActiveHeading(toc, index);
     });
 
+    // No room side by side on a phone
+    effect(() => {
+      if (this.compactLayout.compact() && this.viewMode() === 'split') untracked(() => this.viewMode.set('source'));
+    });
+
     // Full preview: the formatting bar has nothing to act on
     effect(() => this.formattingBar.setPreviewOnly(this.viewMode() === 'preview'));
+    this.formattingBar.onFollowLink(target => this.followLink(target));
     // The quick notes document follows new notes sent from the overlay while it is open
     effect(() => {
       const document = this.notes.quickNotesDocument();
@@ -469,7 +501,7 @@ export class EditorComponent implements OnDestroy, OnChanges {
   }
 
   /** Applies a view mode; the preview gets the current text at once. */
-  protected setViewMode(mode: EditorViewMode): void {
+  setViewMode(mode: EditorViewMode): void {
     if (mode !== 'source' && this.editorView) {
       this.previewContent.set(this.editorView.state.doc.toString());
     }
@@ -816,10 +848,13 @@ export class EditorComponent implements OnDestroy, OnChanges {
       markdownDecorationPlugin,
       ...slashCommandExtensions,
       ...tableExtensions,
+      tableInsertButtons,
       noteLinkCompletion({
         notes: () => this.notes.notes().filter(n => !n.tags.includes(QUICK_NOTE_TAG)),
         folders: () => this.folders.folders(),
       }),
+      // Virtual keyboard: CodeMirror turns its corrections and suggestions off by default
+      this.touch ? EditorView.contentAttributes.of({ spellcheck: 'true', autocorrect: 'on', autocapitalize: 'sentences' }) : [],
       drawSelection(),
       // Several cursors, like VS Code: Alt+click adds one (Ctrl+click follows links), Shift+Alt+drag selects a column
       EditorState.allowMultipleSelections.of(true),
@@ -834,7 +869,7 @@ export class EditorComponent implements OnDestroy, OnChanges {
       bracketMatching(),
       // CodeMirror keeps the search state (query, highlights); the UI is the find panel of the right column
       // Matches are centered like VS Code: at the edge of the editor, a match could stay under the formatting bar
-      search({ createPanel: () => ({ dom: hiddenSearchPanel() }), scrollToMatch: range => EditorView.scrollIntoView(range, { y: 'center' }) }),
+      search({ createPanel: hiddenSearchPanel, scrollToMatch: range => EditorView.scrollIntoView(range, { y: 'center' }) }),
       keymap.of([
         ...closeBracketsKeymap,
         ...defaultKeymap,
@@ -876,6 +911,7 @@ export class EditorComponent implements OnDestroy, OnChanges {
       this.trailingLineCompartment.of(this.buildTrailingLine(settings)),
       linkNavigation(target => this.followLink(target)),
       cursorResync,
+      keepCaretInView,
       EditorView.domEventHandlers({
         scroll: (_event, view) => {
           this.refreshActiveHeading(view);
@@ -1043,36 +1079,31 @@ export class EditorComponent implements OnDestroy, OnChanges {
 
   private contextMenuHandler(): Extension {
     return EditorView.domEventHandlers({
-      contextmenu: (event) => {
+      contextmenu: (event, view) => {
+        // A long press selects the text, with the system's own copy and paste. A rendered table replays the event
+        // (untrusted) for its menu, and the quick notes have no text to select until one is edited.
+        const readsQuickNotes = this.activeNote()?.id === QUICK_NOTES_TAB_ID && editingQuickNote(view.state) === null;
+        if (this.touch && event.isTrusted && !readsQuickNotes) return false;
+
         event.preventDefault();
         const t = this.i18n.t;
         const items: ContextMenuEntry[] = [
-          { id: 'draft', label: t('editor.menu.toggleDraft'), shortcut: this.shortcutLabel('editor.draft') },
+          { id: 'draft', label: t('editor.menu.toggleDraft'), icon: ICON_DRAFT, shortcut: this.shortcutLabel('editor.draft') },
         ];
         const quickNoteId = this.quickNoteAt(event);
 
         if (quickNoteId !== null) {
-          items.push({ divider: true }, { id: `quick:convert:${quickNoteId}`, label: t('editor.quickNote.convert') });
+          items.push({ divider: true }, { id: `quick:convert:${quickNoteId}`, label: t('editor.quickNote.convert'), icon: ICON_CONVERT });
         }
 
         const table = this.editorView ? describeTableAtCursor(this.editorView.state) : null;
 
         if (table) {
-          items.push(
-            { divider: true },
-            { id: 'table:addRow', label: t('editor.menu.table.insertRowBelow') },
-            { id: 'table:deleteRow', label: t('editor.menu.table.deleteRow'), disabled: table.row === 0 },
-            { id: 'table:addColumn', label: t('editor.menu.table.insertColumnRight') },
-            { id: 'table:deleteColumn', label: t('editor.menu.table.deleteColumn'), disabled: table.columnCount <= 1 },
-            { divider: true },
-            { id: 'table:alignLeft', label: t('editor.menu.table.alignLeft') },
-            { id: 'table:alignCenter', label: t('editor.menu.table.alignCenter') },
-            { id: 'table:alignRight', label: t('editor.menu.table.alignRight') },
-          );
+          items.push({ divider: true }, ...tableMenu(t, table));
         }
 
         if (this.noteExport.canExport(this.activeNote()?.id ?? null)) {
-          items.push({ divider: true }, noteExportMenu(t, this.noteExport.pdfAvailable));
+          items.push({ divider: true }, noteExportMenu(t, this.noteExport.pdfAvailable, this.noteExport.filesAvailable));
         }
 
         this.ctxMenu.set({ items, x: event.clientX, y: event.clientY });
@@ -1093,8 +1124,8 @@ export class EditorComponent implements OnDestroy, OnChanges {
     } else if (id === 'draft' && view) {
       toggleDraft(view);
       view.focus();
-    } else if (id.startsWith('table:') && view) {
-      applyTableAction(view, id.slice('table:'.length) as TableAction);
+    } else if (id.startsWith(TABLE_ACTION_PREFIX) && view) {
+      applyTableAction(view, id.slice(TABLE_ACTION_PREFIX.length) as TableAction);
     }
   }
 
@@ -1670,9 +1701,14 @@ export class EditorComponent implements OnDestroy, OnChanges {
     }
 
     this.fileContentOnDisk = content;
-    this.isUpdatingFromModel = true;
-    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: content } });
-    this.isUpdatingFromModel = false;
+    const spec = reloadTransaction(view.state, content);
+
+    if (spec) {
+      this.isUpdatingFromModel = true;
+      view.dispatch(spec);
+      this.isUpdatingFromModel = false;
+    }
+
     this.activeNote.update(n => (n ? { ...n, content } : n));
   }
 

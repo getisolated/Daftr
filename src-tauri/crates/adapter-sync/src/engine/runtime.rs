@@ -35,7 +35,9 @@ pub(super) async fn refresh<P: ProfileKey>(shared: &Arc<Shared<P>>) -> Result<()
         let mut state = shared.state();
         state.enabled_profiles = enabled;
         state.trusted_devices = trusted;
-        let wanted = !state.paused && (enabled > 0 || trusted > 0 || state.pairing.is_some());
+        let wanted = !state.paused
+            && !state.stopped
+            && (enabled > 0 || trusted > 0 || state.pairing.is_some());
         (wanted, state.runtime.is_some())
     };
 
@@ -78,7 +80,7 @@ async fn start<P: ProfileKey>(shared: &Arc<Shared<P>>) -> Result<()> {
             return Err(error);
         }
     };
-    let listeners = listeners
+    let listeners: Vec<JoinHandle<()>> = listeners
         .into_iter()
         .map(|listener| {
             shared
@@ -88,6 +90,11 @@ async fn start<P: ProfileKey>(shared: &Arc<Shared<P>>) -> Result<()> {
         .collect();
     {
         let mut state = shared.state();
+        // Arrêté pendant l'ouverture des ports
+        if state.stopped {
+            listeners.iter().for_each(JoinHandle::abort);
+            return Ok(());
+        }
         state.error = None;
         state.runtime = Some(Runtime {
             port,
@@ -393,8 +400,33 @@ pub(super) fn end_pairing<P: ProfileKey>(shared: &Shared<P>) -> bool {
     true
 }
 
-/// Arrête tout.
+/// Arrête tout ; les relectures de profils encore en route ne relancent rien.
 pub(super) async fn shutdown<P: ProfileKey>(shared: &Arc<Shared<P>>) {
+    shared.state().stopped = true;
     end_pairing(shared);
     stop(shared, true).await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::discovery::MemoryNetwork;
+    use crate::tests::support::{device, space};
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn only_an_explicit_refresh_restarts_a_stopped_engine() {
+        let network = MemoryNetwork::new();
+        let a = device(&network, "A");
+        a.create_space("p", space(1));
+        a.engine.refresh().await.unwrap();
+        a.engine.shutdown().await;
+
+        // La relecture qu'une session avait demandée juste avant l'arrêt
+        refresh(&a.engine.shared).await.unwrap();
+        assert_eq!(a.engine.listening_port(), None);
+        assert_eq!(a.discovery.announcement(), None);
+
+        a.engine.refresh().await.unwrap();
+        assert!(a.engine.listening_port().is_some());
+    }
 }

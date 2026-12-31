@@ -33,6 +33,10 @@ export interface AppSettings {
   preferredDarkTheme: ThemeId;
   /** Theme used by 'system' while the OS is in light mode. */
   preferredLightTheme: ThemeId;
+  /** Zoom of the main window (texts and interface), in percent (ZOOM_MIN_PERCENT-ZOOM_MAX_PERCENT). */
+  zoomPercent: number;
+  /** Size of the texts on a phone, applied by the web view of Android, in percent (TEXT_SIZE_MIN_PERCENT-TEXT_SIZE_MAX_PERCENT). Not used on a computer, which has the zoom. */
+  textSizePercent: number;
   /** true: updates download in the background and install when the app quits. false: the user is asked first. */
   autoUpdate: boolean;
   /** In-app shortcuts changed by the user, by shortcut id (see APP_SHORTCUTS); absent = default. */
@@ -101,6 +105,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'dark',
   preferredDarkTheme: 'dark',
   preferredLightTheme: 'light',
+  zoomPercent: 100,
+  textSizePercent: 100,
   autoUpdate: false,
   appShortcuts: {},
   formattingBarEnabled: true,

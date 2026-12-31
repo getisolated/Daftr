@@ -159,7 +159,7 @@ fn devices_without_a_known_kind_load_as_unknown() {
         r#"{{ "version": 1, "devices": [
             {{ "key": "{old}", "name": "Ancien", "origin": "paired",
                "addedAt": "2026-11-23 10:00:00", "revokedAt": null }},
-            {{ "key": "{newer}", "name": "Futur", "kind": "phone", "origin": "paired",
+            {{ "key": "{newer}", "name": "Futur", "kind": "watch", "origin": "paired",
                "addedAt": "2026-11-23 10:00:00", "revokedAt": null }}
         ] }}"#
     );

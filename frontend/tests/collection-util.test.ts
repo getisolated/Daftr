@@ -129,6 +129,14 @@ describe('resolveRelativePath', () => {
     expect(resolveRelativePath('doc/v28/index.md', '~/assets/a.png')).toBe('assets/a.png');
   });
 
+  it('resolves a target without ./ exactly as with it', () => {
+    for (const target of ['monimage.png', 'img/a.png', 'mon%20image.png', '<mon image.png>']) {
+      const prefixed = target.startsWith('<') ? `<./${target.slice(1)}` : `./${target}`;
+      expect(resolveRelativePath('dir/note.md', target)).toBe(resolveRelativePath('dir/note.md', prefixed));
+    }
+    expect(resolveRelativePath('dir/note.md', 'monimage.png')).toBe('dir/monimage.png');
+  });
+
   it('leaves web addresses and paths leaving the collection', () => {
     expect(resolveRelativePath('a.md', 'https://x.dev/a.png')).toBeNull();
     expect(resolveRelativePath('a.md', 'data:image/png;base64,AAA')).toBeNull();

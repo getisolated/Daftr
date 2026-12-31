@@ -590,3 +590,35 @@ fn absolute(name: &str) -> String {
         .to_string_lossy()
         .into_owned()
 }
+
+#[test]
+fn bounds_the_text_size_apart_from_the_zoom() {
+    let text_size = |percent: f64| {
+        sanitize(RawSettings {
+            text_size_percent: Some(percent),
+            ..RawSettings::default()
+        })
+    };
+
+    assert_eq!(text_size(120.0).text_size_percent, 120);
+    assert_eq!(text_size(0.0).text_size_percent, TEXT_SIZE_MIN_PERCENT);
+    assert_eq!(text_size(1e9).text_size_percent, TEXT_SIZE_MAX_PERCENT);
+    assert_eq!(text_size(f64::NAN).text_size_percent, 100);
+    assert_eq!(text_size(120.0).zoom_percent, 100);
+}
+
+#[test]
+fn bounds_the_zoom() {
+    let zoom = |percent: f64| {
+        sanitize(RawSettings {
+            zoom_percent: Some(percent),
+            ..RawSettings::default()
+        })
+    };
+
+    assert_eq!(zoom(130.0).zoom_percent, 130);
+    assert_eq!(zoom(0.0).zoom_percent, ZOOM_MIN_PERCENT);
+    assert_eq!(zoom(1e9).zoom_percent, ZOOM_MAX_PERCENT);
+    assert_eq!(zoom(f64::NAN).zoom_percent, 100);
+    assert!((zoom(130.0).zoom_factor() - 1.3).abs() < f64::EPSILON);
+}

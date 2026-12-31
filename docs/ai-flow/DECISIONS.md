@@ -47,7 +47,7 @@ Réponses aux questions du cahier des charges (« Flux de développement par age
 
 | Sujet | Décision |
 | --- | --- |
-| `main` | Ruleset « ai-flow: main » : PR obligatoire, CI `ci.yml` verte (Windows et macOS), pas de push direct, de force-push ni de suppression. Bypass : admins du repo (dont `RELEASE_TOKEN`, qui doit appartenir à un admin). |
+| `main` | Ruleset « ai-flow: main » : PR obligatoire, CI `ci.yml` verte (Windows), pas de push direct, de force-push ni de suppression. Bypass : admins du repo (dont `RELEASE_TOKEN`, qui doit appartenir à un admin). |
 | `integration` | Ruleset « ai-flow: integration » : seuls l'App (via PR) et les admins la mettent à jour ; check `ai-ci-check` requis ; pas de force-push ni de suppression. |
 | `integration` → `main` | PR ouverte à la main par le propriétaire quand il veut publier ; la release automatique existante (`release.yml`) suffit. |
 | PR des lots | Titre `ci(ai-flow): lot N [skip release]`, merge en squash : aucune release publiée. |

@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -103,6 +104,61 @@ fn reports_changed_markdown_files() {
             paths: vec!["a.md".into()]
         }
     );
+}
+
+/// Attend que `expected`, ou un dossier qui le contient, soit signalé : l'aperçu recharge aussi
+/// les images d'un dossier signalé. Selon le système, un dossier tout juste créé est signalé à
+/// la place de ses fichiers (Linux) ou en plus d'eux (macOS).
+fn wait_for_image(events: &Receiver<CollectionEvent>, expected: &str) {
+    loop {
+        if let CollectionEvent::ImagesChanged { paths, .. } = next(events)
+            && paths
+                .iter()
+                .any(|path| Path::new(expected).starts_with(path))
+        {
+            return;
+        }
+    }
+}
+
+#[test]
+fn reports_images_added_modified_and_removed() {
+    let (directory, root) = folder_with(&[("PA/1_cours.md", "![f](fig.jpg)")]);
+    let image = directory.path().join("PA/fig.jpg");
+    let (watcher, events) = start();
+    watcher.watch(&root, CollectionKind::Folder);
+    next(&events);
+
+    std::fs::write(&image, "one").unwrap();
+    wait_for_image(&events, "PA/fig.jpg");
+
+    std::thread::sleep(Duration::from_millis(600));
+    while events.try_recv().is_ok() {}
+    std::fs::write(&image, "two").unwrap();
+    wait_for_image(&events, "PA/fig.jpg");
+
+    std::fs::remove_file(&image).unwrap();
+    wait_for_image(&events, "PA/fig.jpg");
+}
+
+#[test]
+fn reports_the_images_of_a_folder_created_or_moved_in_later() {
+    let (directory, root) = folder_with(&[("a.md", "")]);
+    let (outside, _) = folder_with(&[("figures/b.png", "")]);
+    let (watcher, events) = start();
+    watcher.watch(&root, CollectionKind::Folder);
+    next(&events);
+
+    std::fs::create_dir(directory.path().join("img")).unwrap();
+    std::fs::write(directory.path().join("img/a.png"), "").unwrap();
+    wait_for_image(&events, "img/a.png");
+
+    std::fs::rename(
+        outside.path().join("figures"),
+        directory.path().join("figures"),
+    )
+    .unwrap();
+    wait_for_image(&events, "figures");
 }
 
 #[test]

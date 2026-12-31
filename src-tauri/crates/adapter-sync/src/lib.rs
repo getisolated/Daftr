@@ -32,7 +32,8 @@ pub use discovery::{
 #[cfg(any(test, feature = "testing"))]
 pub use discovery::{MemoryDiscovery, MemoryNetwork};
 pub use engine::{
-    CollectionPeerStatus, CollectionStatus, DEFAULT_PORT, Engine, EngineConfig, EngineDeps, Timings,
+    CollectionPeerStatus, CollectionStatus, DEFAULT_PORT, Engine, EngineConfig, EngineDeps,
+    OfferTarget, PendingProfile, Timings,
 };
 pub use error::{Error, Result};
 pub use framing::MAX_MESSAGE_BYTES;

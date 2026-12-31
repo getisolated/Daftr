@@ -5,6 +5,7 @@ import { DesktopBridgeService } from '../../core/services/desktop-bridge.service
 import { PlatformService } from '../../core/services/platform.service';
 import { ProfilesService } from '../../core/services/profiles.service';
 import { ThemeService } from '../../core/services/theme.service';
+import { ViewportService } from '../../core/services/viewport.service';
 import { profileDisplayName, profileErrorMessage } from '../../core/utils/profile.util';
 import { FocusSelectDirective } from '../../shared/ui/focus-select.directive';
 import { ProfileAvatarComponent } from './profile-avatar.component';
@@ -23,6 +24,8 @@ import { ProfileAvatarComponent } from './profile-avatar.component';
 })
 export class UnlockComponent implements OnInit {
   protected readonly i18n = inject(I18nService);
+  // Marks the page as mobile for the styles
+  private readonly viewport = inject(ViewportService);
   protected readonly profiles = inject(ProfilesService);
   protected readonly window = inject(DesktopBridgeService);
   protected readonly platform = inject(PlatformService);

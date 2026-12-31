@@ -22,13 +22,25 @@ export const FR_EDITOR: Record<keyof typeof EN_EDITOR, string> = {
 
   // Menu contextuel de l’éditeur
   'editor.menu.toggleDraft': 'Basculer en brouillon',
-  'editor.menu.table.insertRowBelow': 'Insérer une ligne dessous',
-  'editor.menu.table.deleteRow': 'Supprimer la ligne',
-  'editor.menu.table.insertColumnRight': 'Insérer une colonne à droite',
-  'editor.menu.table.deleteColumn': 'Supprimer la colonne',
-  'editor.menu.table.alignLeft': 'Aligner la colonne à gauche',
-  'editor.menu.table.alignCenter': 'Centrer la colonne',
-  'editor.menu.table.alignRight': 'Aligner la colonne à droite',
+  'editor.menu.table.insert': 'Insérer',
+  'editor.menu.table.insertColumnRight': 'Colonne à droite',
+  'editor.menu.table.insertRowBelow': 'Ligne dessous',
+  'editor.menu.table.delete': 'Supprimer',
+  'editor.menu.table.deleteColumn': 'Colonne',
+  'editor.menu.table.deleteRow': 'Ligne',
+  'editor.menu.table.move': 'Déplacer',
+  'editor.menu.table.moveColumnLeft': 'Colonne à gauche',
+  'editor.menu.table.moveColumnRight': 'Colonne à droite',
+  'editor.menu.table.moveRowUp': 'Ligne vers le haut',
+  'editor.menu.table.moveRowDown': 'Ligne vers le bas',
+  'editor.menu.table.align': 'Aligner la colonne',
+  'editor.menu.table.alignLeft': 'À gauche',
+  'editor.menu.table.alignCenter': 'Au centre',
+  'editor.menu.table.alignRight': 'À droite',
+
+  // Boutons « + » autour d’un tableau
+  'editor.table.insertRowHere': 'Insérer une ligne ici',
+  'editor.table.insertColumnHere': 'Insérer une colonne ici',
 
   // Menu copier / exporter (notes et dossiers)
   'editor.export.exportAs': 'Exporter au format',
@@ -68,6 +80,8 @@ export const FR_EDITOR: Record<keyof typeof EN_EDITOR, string> = {
   'editor.breadcrumbs.label': 'Chemin de la note',
 
   // Barre de mise en forme
+  'editor.formatBar.undo': 'Annuler',
+  'editor.formatBar.redo': 'Rétablir',
   'editor.formatBar.label': 'Mise en forme',
   'editor.formatBar.style': 'Style',
   'editor.formatBar.group.text': 'Texte',
@@ -142,6 +156,9 @@ export const FR_EDITOR: Record<keyof typeof EN_EDITOR, string> = {
   // Éléments dessinés dans l’éditeur
   'editor.link.broken': 'Cible du lien introuvable',
   'editor.link.hint': '{key} + clic pour ouvrir le lien',
+  'editor.link.open': 'Ouvrir le lien',
+  'editor.formatBar.table': 'Tableau',
+  'editor.formatBar.nextCell': 'Cellule suivante',
   'editor.draft.confirm': 'Confirmer',
   'editor.draft.discard': 'Rejeter',
   'editor.quickNote.edit': 'Modifier',

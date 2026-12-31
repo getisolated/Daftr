@@ -33,6 +33,9 @@ export const EN_SIDEBAR = {
 
   // Context menus
   'sidebar.menu.newSubfolder': 'New Subfolder',
+  'sidebar.menu.select': 'Select',
+  'sidebar.count.selected.one': '{count} selected',
+  'sidebar.count.selected.other': '{count} selected',
   'sidebar.menu.moveTo': 'Move To…',
   'sidebar.menu.color': 'Color…',
   'sidebar.menu.emptyFolder': 'Empty Folder…',

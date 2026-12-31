@@ -1,13 +1,13 @@
 //! De bout en bout, sur loopback et de vraies bases SQLite : A s'appaire avec B par code, puis
-//! partage un profil avec lui ; B en crée un clone sans rien confirmer et la synchronisation
-//! complète suit. Une modification sur A arrive sur B dont le profil synchronisé n'est pas actif,
+//! partage un profil avec lui ; B choisit de le recevoir dans un nouveau profil et la
+//! synchronisation complète suit. Une modification sur A arrive sur B dont le profil synchronisé n'est pas actif,
 //! puis C, lié au seul B, reçoit les modifications de A par B.
 
 use app::ports::NoteStore;
 use app::ports::sync::SyncEvent;
 use domain::note::{NewNote, NoteChanges};
 use domain::profile::ProfileId;
-use domain::sync::PairingCode;
+use domain::sync::{PairingCode, SpaceId};
 
 use super::installation::{Installation, eventually};
 
@@ -28,12 +28,22 @@ pub(super) async fn pair_only(host: &Installation, joiner: &Installation) {
     .await;
 }
 
-/// `joiner` se lie par code à `host`, qui partage `profile` avec lui ; le clone est créé sans
-/// rien demander, puis la synchronisation initiale se termine. Rend le profil cloné.
+/// `joiner` se lie par code à `host`, qui partage `profile` avec lui ; `joiner` le reçoit dans un
+/// nouveau profil, puis la synchronisation initiale se termine. Rend le profil créé.
 pub(super) async fn link_by_code(
     host: &Installation,
     profile: &ProfileId,
     joiner: &Installation,
+) -> ProfileId {
+    receive_into(host, profile, joiner, None).await
+}
+
+/// Comme [`link_by_code`], mais reçoit le profil dans `target` (`None` : un nouveau profil).
+async fn receive_into(
+    host: &Installation,
+    profile: &ProfileId,
+    joiner: &Installation,
+    target: Option<ProfileId>,
 ) -> ProfileId {
     pair_only(host, joiner).await;
     let shares = host
@@ -52,6 +62,18 @@ pub(super) async fn link_by_code(
         .find(|row| row.profile_id == profile.as_str())
         .unwrap();
     assert!(row.devices[0].shared);
+
+    eventually("profil proposé", || {
+        !joiner.sync.engine.pending_profiles().is_empty()
+    })
+    .await;
+    let offers = joiner.sync.profile_offers().await.unwrap();
+    let space = SpaceId::parse(&offers.offers[0].space_id).unwrap();
+    joiner
+        .sync
+        .answer_profile_offer(host.sync.device_key(), space, target)
+        .await
+        .unwrap();
 
     eventually("profil reçu", || joiner.events.find(received).is_some()).await;
     eventually("synchronisation initiale", || {
@@ -105,11 +127,11 @@ async fn paired_devices_sync_at_once_then_relay_changes() {
     let b_profile = link_by_code(&a, &shared, &b).await;
     assert_eq!(b.contents(&b_profile), ["Courses\n- pain"]);
     assert_ne!(b_profile, b_other);
-    // Le profil par défaut de A est fusionné avec celui de B, qui garde son nom (aucun clone)
-    assert!(b_profile.is_default());
-    let merged = b.profiles.get(&b_profile).unwrap();
-    assert_eq!(merged.name, None);
-    assert!(!merged.is_protected());
+    // Le profil par défaut de A, sans nom, n'est pas fusionné avec celui de B
+    assert!(!b_profile.is_default());
+    let created = b.profiles.get(&b_profile).unwrap();
+    assert_eq!(created.name.as_deref(), Some("Profil par défaut"));
+    assert!(!created.is_protected());
 
     a_store
         .update(note.id, &edit("Courses\n- pain\n- lait"))
@@ -139,6 +161,45 @@ async fn paired_devices_sync_at_once_then_relay_changes() {
         event,
         SyncEvent::NotesSynced { profile, .. } if *profile == b_profile
     )));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_shared_profile_can_be_received_into_the_current_one() {
+    let (a, b) = (Installation::new("A"), Installation::new("B"));
+    let default = ProfileId::default_profile();
+    a.activate(&default);
+    let b_store = b.activate(&default);
+    let work = a.create_profile("Travail");
+    for (install, profile, content) in [(&a, &work, "De A"), (&b, &default, "De B")] {
+        let note = NewNote {
+            title: content.to_owned(),
+            content: content.to_owned(),
+            tags: vec![],
+            folder_id: None,
+        };
+        install
+            .sync
+            .profiles
+            .with_sqlite(profile, |store| store.insert(&note))
+            .unwrap();
+        install.sync.start(&install.settings).await;
+    }
+    let before = b.sync.profile_offers().await.unwrap();
+    assert_eq!(before.current_profile_id.as_deref(), Some(default.as_str()));
+
+    let target = receive_into(&a, &work, &b, Some(default.clone())).await;
+
+    assert_eq!(target, default);
+    assert_eq!(b.profiles.registry().profiles().len(), 1);
+    // La base ouverte par l'interface voit les notes des deux
+    assert_eq!(NoteStore::all(b_store.as_ref()).unwrap().len(), 2);
+    eventually("notes de B chez A", || {
+        a.contents(&work) == ["De A", "De B"]
+    })
+    .await;
+    // Synchronisé, il ne peut plus recevoir un autre profil
+    let after = b.sync.profile_offers().await.unwrap();
+    assert!(after.offers.is_empty() && after.current_profile_id.is_none());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

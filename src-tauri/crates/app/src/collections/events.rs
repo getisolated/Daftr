@@ -28,6 +28,13 @@ pub enum CollectionEvent {
         /// Chemins relatifs.
         paths: Vec<String>,
     },
+    /// Images ajoutées, modifiées ou supprimées : l'aperçu recharge les siennes.
+    ImagesChanged {
+        /// Collection.
+        root: String,
+        /// Chemins relatifs d'images ou de dossiers ; vide pour toute la collection.
+        paths: Vec<String>,
+    },
     /// Résultats d'une recherche, par fichier ; le dernier a `done` à `true` et aucun fichier.
     SearchResults {
         /// Identifiant de la recherche.

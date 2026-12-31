@@ -3,13 +3,14 @@
 
 use presentation::IpcResult;
 use presentation::dto::{
-    LinkedDeviceDto, PairingTicketDto, ProfileSharesDto, ProfileSyncDto, SettingsDto, SyncStateDto,
-    TrustedDeviceDto,
+    LinkedDeviceDto, PairingTicketDto, ProfileOffersDto, ProfileSharesDto, ProfileSyncDto,
+    SettingsDto, SyncStateDto, TrustedDeviceDto,
 };
 use presentation::events::SETTINGS_CHANGED;
 use presentation::profiles::parse_id;
 use presentation::sync::{
     parse_address, parse_device_key, parse_device_name, parse_pairing_code, parse_port,
+    parse_space_id,
 };
 use serde_json::{Value, json};
 use tauri::AppHandle;
@@ -68,6 +69,12 @@ pub async fn sync_pair(
     desktop(&app).sync.pair(code, address).await
 }
 
+/// « Se lier à un appareil » par le contenu de son QR code, scanné par le téléphone.
+#[tauri::command]
+pub async fn sync_pair_qr(app: AppHandle, content: String) -> IpcResult<LinkedDeviceDto> {
+    desktop(&app).sync.pair_with_qr(&content).await
+}
+
 /// Le partage de chaque profil avec chaque appareil de confiance.
 #[tauri::command]
 pub async fn sync_profile_shares(app: AppHandle) -> IpcResult<ProfileSharesDto> {
@@ -75,8 +82,8 @@ pub async fn sync_profile_shares(app: AppHandle) -> IpcResult<ProfileSharesDto> 
 }
 
 /// Partage le profil avec l'appareil de confiance (`shared`), ou arrête de le partager.
-/// L'appareil reçoit un clone du profil (même nom, même icône) sans rien confirmer ; le mot de
-/// passe maître n'est pas transmis. Rend le partage de tous les profils après le changement.
+/// L'utilisateur de l'appareil choisit de le recevoir dans un nouveau profil (même nom, même
+/// icône) ou dans son profil courant ; le mot de passe maître n'est pas transmis. Rend le partage de tous les profils après le changement.
 #[tauri::command]
 pub async fn sync_set_profile_shared(
     app: AppHandle,
@@ -91,6 +98,29 @@ pub async fn sync_set_profile_shared(
     state
         .sync
         .set_profile_shared(profile, device, shared, &settings)
+        .await
+}
+
+/// Les profils reçus qui attendent un choix : nouveau profil ou profil courant.
+#[tauri::command]
+pub async fn sync_profile_offers(app: AppHandle) -> IpcResult<ProfileOffersDto> {
+    desktop(&app).sync.profile_offers().await
+}
+
+/// Reçoit le profil proposé dans `profile_id`, ou sans lui dans un nouveau profil du même nom.
+#[tauri::command]
+pub async fn sync_answer_profile_offer(
+    app: AppHandle,
+    device_key: String,
+    space_id: String,
+    profile_id: Option<String>,
+) -> IpcResult<()> {
+    let device = parse_device_key(&device_key)?;
+    let space = parse_space_id(&space_id)?;
+    let profile = profile_id.as_deref().map(parse_id).transpose()?;
+    desktop(&app)
+        .sync
+        .answer_profile_offer(device, space, profile)
         .await
 }
 

@@ -1,8 +1,10 @@
 name: CI
 
-# Vérifications d'une pull request : tests Angular, format, lint et tests Rust, sur les
-# trois plateformes ciblées (Windows, macOS et Linux), car le code natif y diffère
-# (`cfg(target_os)`).
+# Vérifications d'une pull request : tests Angular, format, lint et tests Rust, sur Windows
+# et Linux, car le code natif y diffère (`cfg(target_os)`).
+#
+# macOS n'est pas vérifié : GitHub n'attribue souvent aucun runner macOS arm64 à temps, et le
+# job échoue alors au bout de 15 minutes. Son code propre n'est compilé que par la release.
 #
 # Le même workflow est appelé par `release.yml` avant toute publication : une release
 # ne part jamais d'un état que la PR n'aurait pas validé.
@@ -23,12 +25,12 @@ concurrency:
 jobs:
   check:
     name: Tests Angular et Rust (${{ matrix.os }})
-    # Windows (corbeille, sonde de l'acrylique, WebView2), macOS (arm64) et Linux (WebKitGTK,
-    # même runner que la release) ; l'échec d'une plateforme ne masque pas le résultat des autres.
+    # Windows (corbeille, sonde de l'acrylique, WebView2) et Linux (WebKitGTK, même runner que
+    # la release) ; l'échec d'une plateforme ne masque pas le résultat des autres.
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-22.04]
+        os: [windows-latest, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -81,3 +83,43 @@ jobs:
       - name: Test (Rust)
         working-directory: src-tauri
         run: cargo test --workspace
+
+  android:
+    name: Compilation Android
+    # Pull requests seulement : un échec Android ne doit jamais bloquer une release PC, qui
+    # appelle ce même workflow.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Le SDK et le NDK sont préinstallés sur le runner ; Tauri lit le NDK dans `NDK_HOME`.
+      - name: Build (APK de débogage)
+        run: NDK_HOME="$ANDROID_NDK_HOME" npx tauri android build --debug --apk --target aarch64 --ci

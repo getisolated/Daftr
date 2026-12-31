@@ -18,7 +18,9 @@ name: Release
 # le build et le tag partent de ce commit, le dépôt porte donc toujours la version publiée.
 # `main` étant protégée, ce push demande le secret `RELEASE_TOKEN` (PAT `contents: write`
 # d'un compte autorisé à contourner la protection) ; sans lui, le jeton du workflow est tenté.
-# Un commit dont le message contient `[skip release]` ne publie rien.
+# Un commit dont le message contient `[skip release]` ne publie rien, pas plus qu'une suite de
+# commits qui ne touche que des fichiers propres à Android : le mobile a sa propre version
+# (`tauri.android.conf.json`) et ses propres tags (`android-vX.Y.Z`).
 #
 # Trois plateformes sont publiées : Windows (installeur NSIS), macOS Apple Silicon (DMG,
 # plus l'archive `.app.tar.gz` de l'updater) et Linux x86_64 (AppImage, mise à jour en place
@@ -76,6 +78,17 @@ jobs:
           else
             if [ "$(git rev-list --count "$last..HEAD")" = "0" ]; then
               echo "No commit since $last."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+
+            # Fichiers sans effet sur les applications PC
+            if git diff --quiet "$last" HEAD -- . \
+              ':(exclude)src-tauri/crates/desktop/gen/android' \
+              ':(exclude)src-tauri/crates/desktop/tauri.android.conf.json' \
+              ':(exclude)src-tauri/crates/desktop/capabilities/mobile.json' \
+              ':(exclude)docs/mobile'; then
+              echo "Only Android files changed since $last."
               echo "skip=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi

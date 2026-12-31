@@ -33,6 +33,16 @@ impl SettingsChange {
         self.before.show_menu_bar_icon != self.after.show_menu_bar_icon
     }
 
+    /// Le zoom de la fenêtre principale a changé.
+    pub fn zoom_changed(&self) -> bool {
+        self.before.zoom_percent != self.after.zoom_percent
+    }
+
+    /// La taille du texte sur téléphone a changé.
+    pub fn text_size_changed(&self) -> bool {
+        self.before.text_size_percent != self.after.text_size_percent
+    }
+
     /// La langue a changé.
     pub fn language_changed(&self) -> bool {
         self.before.language != self.after.language

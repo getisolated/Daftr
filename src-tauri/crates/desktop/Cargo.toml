@@ -7,8 +7,23 @@ license.workspace = true
 publish.workspace = true
 description = "Coquille Tauri : fenêtres, tray, raccourci global, commandes IPC"
 
-[lints]
-workspace = true
+# Tauri charge l'app mobile comme une bibliothèque ; le binaire de bureau appelle la même
+[lib]
+name = "desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+# Les lints du workspace, sauf `unsafe_code` : le point d'entrée mobile de Tauri génère un
+# `#[unsafe(no_mangle)]` (`lib.rs`)
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
 
 [build-dependencies]
 tauri-build.workspace = true
@@ -17,7 +32,6 @@ tauri-build.workspace = true
 adapter-fs.workspace = true
 adapter-mcp.workspace = true
 adapter-password.workspace = true
-adapter-print.workspace = true
 adapter-sqlite.workspace = true
 adapter-sync.workspace = true
 app.workspace = true
@@ -29,18 +43,27 @@ anyhow.workspace = true
 serde_json.workspace = true
 sys-locale.workspace = true
 tauri.workspace = true
-tauri-plugin-autostart.workspace = true
 tauri-plugin-clipboard-manager.workspace = true
 tauri-plugin-dialog.workspace = true
-tauri-plugin-global-shortcut.workspace = true
 tauri-plugin-opener.workspace = true
-tauri-plugin-single-instance.workspace = true
-tauri-plugin-updater.workspace = true
 # Runtime de Tauri : le moteur de synchronisation y tourne
 tokio = { workspace = true, features = ["rt", "time", "sync"] }
 serde.workspace = true
 tracing.workspace = true
+
+# Fonctions du bureau seulement
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+adapter-print.workspace = true
+tauri-plugin-autostart.workspace = true
+tauri-plugin-global-shortcut.workspace = true
+tauri-plugin-single-instance.workspace = true
+tauri-plugin-updater.workspace = true
 window-vibrancy.workspace = true
+
+# Fonctions du mobile seulement
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+tauri-plugin-barcode-scanner.workspace = true
+tauri-plugin-fs.workspace = true
 
 [dev-dependencies]
 adapter-sync = { workspace = true, features = ["testing"] }

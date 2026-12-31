@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, input,
 import { I18nService } from '../../core/i18n/i18n.service';
 import { Profile, ProfileDraft, ProfileIconChange } from '../../core/models/profile.model';
 import { ProfilesService } from '../../core/services/profiles.service';
+import { ViewportService } from '../../core/services/viewport.service';
 import { renderProfileIcon } from '../../core/utils/profile-icon.util';
 import { passwordChange, profileErrorMessage } from '../../core/utils/profile.util';
 import { CheckboxComponent } from '../../shared/ui/checkbox.component';
@@ -26,6 +27,7 @@ import { ProfileAvatarComponent } from './profile-avatar.component';
 export class ProfileSettingsDialogComponent implements OnDestroy {
   protected readonly i18n = inject(I18nService);
   private readonly profiles = inject(ProfilesService);
+  protected readonly compact = inject(ViewportService).compact;
 
   /** The profile to edit; `null` to create one. */
   readonly profile = input<Profile | null>(null);

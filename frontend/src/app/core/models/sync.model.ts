@@ -5,6 +5,8 @@ import type { LinkedDeviceDto } from '../bindings/LinkedDeviceDto';
 import type { NotesSyncedDto } from '../bindings/NotesSyncedDto';
 import type { PairingStateDto } from '../bindings/PairingStateDto';
 import type { PairingTicketDto } from '../bindings/PairingTicketDto';
+import type { ProfileOfferDto } from '../bindings/ProfileOfferDto';
+import type { ProfileOffersDto } from '../bindings/ProfileOffersDto';
 import type { ProfileReceivedDto } from '../bindings/ProfileReceivedDto';
 import type { ProfileShareDeviceDto } from '../bindings/ProfileShareDeviceDto';
 import type { ProfileShareDto } from '../bindings/ProfileShareDto';
@@ -30,6 +32,8 @@ export type SpaceDevice = SpaceDeviceDto;
 export type ProfileShares = ProfileSharesDto;
 export type ProfileShare = ProfileShareDto;
 export type ProfileShareDevice = ProfileShareDeviceDto;
+export type ProfileOffer = ProfileOfferDto;
+export type ProfileOffers = ProfileOffersDto;
 export type ProfileReceived = ProfileReceivedDto;
 export type DeviceRemoved = DeviceRemovedDto;
 export type NotesSynced = NotesSyncedDto;
@@ -50,4 +54,4 @@ export interface SyncIndicator {
 }
 
 /** Icon drawn for a device. */
-export type DeviceIcon = 'laptop' | 'desktop' | 'device';
+export type DeviceIcon = 'laptop' | 'desktop' | 'phone' | 'device';

@@ -22,8 +22,16 @@ fn system_name() -> Option<String> {
     command_output("scutil", &["--get", "ComputerName"]).or_else(|| command_output("hostname", &[]))
 }
 
+/// Le modèle du téléphone : son nom d'hôte est `localhost`. Le nom commercial, plus parlant,
+/// n'est renseigné que par certains constructeurs.
+#[cfg(target_os = "android")]
+fn system_name() -> Option<String> {
+    command_output("getprop", &["ro.product.marketname"])
+        .or_else(|| command_output("getprop", &["ro.product.model"]))
+}
+
 /// `/etc/hostname`, sinon la commande `hostname`.
-#[cfg(all(unix, not(target_os = "macos")))]
+#[cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))]
 fn system_name() -> Option<String> {
     std::fs::read_to_string("/etc/hostname")
         .ok()

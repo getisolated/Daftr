@@ -27,6 +27,16 @@ pub fn on_settings_changed(app: &AppHandle) {
     });
 }
 
+/// Retour au premier plan (mobile) : nouvelle annonce, puis rattrapage avec les autres
+/// appareils.
+#[cfg(mobile)]
+pub fn on_resumed(app: &AppHandle) {
+    let app = app.clone();
+    async_runtime::spawn(async move {
+        desktop(&app).sync.resumed().await;
+    });
+}
+
 /// Un profil a été supprimé : il ne se synchronise plus.
 pub fn on_profile_deleted(app: &AppHandle, profile: ProfileId) {
     let app = app.clone();

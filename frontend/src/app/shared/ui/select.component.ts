@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, output, signal } from '@angular/core';
+import { ViewportService } from '../../core/services/viewport.service';
 import { SafeHtml } from '@angular/platform-browser';
 
 export interface SelectOption {
@@ -53,7 +54,10 @@ const PANEL_PADDING_PX = 8;
     </button>
 
     @if (isOpen()) {
-      <div class="panel" role="listbox" [style.left.px]="panelRect().left" [style.top.px]="panelRect().top" [style.min-width.px]="panelRect().width">
+      @if (compact()) {
+        <div class="select-veil" animate.leave="veil-leave" (click)="close()"></div>
+      }
+      <div class="panel" animate.leave="sheet-leave" role="listbox" [style.left.px]="panelRect().left" [style.top.px]="panelRect().top" [style.min-width.px]="panelRect().width">
         @for (option of options(); track option.value; let i = $index) {
           <div
             class="option"
@@ -98,12 +102,18 @@ export class SelectComponent {
   readonly valueChange = output<string>();
 
   protected readonly isOpen = signal(false);
+  protected readonly compact = inject(ViewportService).compact;
   protected readonly highlightedIndex = signal(0);
   protected readonly panelRect = signal({ left: 0, top: 0, width: 0 });
   protected readonly currentLabel = computed(() => this.options().find(option => option.value === this.value())?.label ?? '');
 
   // Closing on any scroll keeps the fixed panel from drifting away from its trigger
-  private readonly closeOnScroll = (): void => this.close();
+  private readonly closeOnScroll = (event: Event): void => {
+    // Its own list scrolls without moving it
+    if (!(event.target instanceof Node && this.host.nativeElement.contains(event.target))) {
+      this.close();
+    }
+  };
 
   protected toggle(): void {
     if (this.isOpen()) {

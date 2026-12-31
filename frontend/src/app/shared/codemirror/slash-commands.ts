@@ -198,7 +198,12 @@ class SlashMenuWidget {
     let top = coords.bottom + 4;
     let left = coords.left;
 
-    // Ensure menu stays within viewport
+    // Ensure menu stays within viewport; with a keyboard on screen it may fit on neither side of the line
+    const room = Math.max(coords.top, window.innerHeight - coords.bottom) - 12;
+    this.dom.style.maxHeight = '';
+    if (this.dom.offsetHeight > room) {
+      this.dom.style.maxHeight = `${room}px`;
+    }
     const menuHeight = this.dom.offsetHeight || 320;
     const menuWidth = this.dom.offsetWidth || 240;
 

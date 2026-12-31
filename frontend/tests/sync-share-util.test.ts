@@ -38,7 +38,7 @@ describe('matrixDevices', () => {
   it('lists the trusted devices not removed, by name', () => {
     const devices = [trusted('z', 'Zeta'), trusted('gone', 'Old', { revokedAt: '2026-11-21 08:00:00' }), trusted('a', 'Alpha')];
 
-    expect(matrixDevices(devices)).toEqual([{ key: 'a', name: 'Alpha' }, { key: 'z', name: 'Zeta' }]);
+    expect(matrixDevices(devices)).toEqual([{ key: 'a', name: 'Alpha', collections: true }, { key: 'z', name: 'Zeta', collections: true }]);
   });
 });
 
@@ -55,8 +55,8 @@ describe('profileRow', () => {
 
     expect(row.kind).toBe('profile');
     expect(row.cells).toEqual([
-      { deviceKey: 'b', checked: true, pending: false },
-      { deviceKey: 'p', checked: true, pending: true },
+      { deviceKey: 'b', checked: true, pending: false, available: true },
+      { deviceKey: 'p', checked: true, pending: true, available: true },
     ]);
   });
 
@@ -84,10 +84,18 @@ describe('collectionRows', () => {
     const rows = collectionRows('perso', collections, [share('perso', 'LAURE', [{ key: 'p' }, { key: 'b', state: 'offered' }])], DEVICES);
 
     expect(rows[0]?.cells).toEqual([
-      { deviceKey: 'b', checked: true, pending: true },
-      { deviceKey: 'p', checked: true, pending: false },
+      { deviceKey: 'b', checked: true, pending: true, available: true },
+      { deviceKey: 'p', checked: true, pending: false, available: true },
     ]);
     expect(rows[1]?.cells.every(cell => !cell.checked)).toBe(true);
+  });
+
+  it('has no box for a phone, except to stop a sharing already made', () => {
+    const devices = matrixDevices([trusted('b', 'Bureau'), trusted('t', 'Phone', { kind: 'phone' })]);
+    const rows = collectionRows('perso', collections, [share('perso', 'WMS', [{ key: 't', state: 'offered' }])], devices);
+
+    expect(rows.map(row => row.cells.map(cell => cell.available))).toEqual([[true, false], [true, true]]);
+    expect(profileRow('perso', 'Perso', null, devices).cells.every(cell => cell.available)).toBe(true);
   });
 
   it('does not take the sharing of another profile for the same folder', () => {

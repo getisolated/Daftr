@@ -226,6 +226,18 @@ input { user-select: text; }
   &:focus { border-color: var(--daftr-accent); }
 }
 
+.stepper {
+  display: flex;
+  align-items: center;
+  max-width: 360px;
+  height: 48px;
+  margin-top: 4px;
+  border-radius: 12px;
+  background: var(--daftr-bg-input);
+  button { width: 64px; height: 48px; border: none; background: none; color: var(--daftr-text-strong); font: inherit; font-size: 22px; &:disabled { opacity: 0.3; } }
+  output { flex: 1; text-align: center; font-size: 16px; font-weight: 600; color: var(--daftr-text-strong); }
+}
+
 input.control { width: 120px; min-width: 0; }
 
 .shortcut {

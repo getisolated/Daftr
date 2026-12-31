@@ -1,14 +1,18 @@
 //! Fenêtre principale.
 
 use domain::settings::{AppSettings, ThemeId};
+#[cfg(desktop)]
 use presentation::events::OPEN_SETTINGS;
+#[cfg(desktop)]
 use tauri::webview::PageLoadEvent;
 use tauri::window::Color;
-use tauri::{
-    AppHandle, Manager, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
-};
+use tauri::{AppHandle, Manager, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+#[cfg(desktop)]
+use tauri::{WindowEvent, Wry};
 
+#[cfg(desktop)]
 use crate::events::emit_to;
+#[cfg(desktop)]
 use crate::open_args;
 use crate::state::desktop;
 
@@ -26,6 +30,7 @@ const TRAFFIC_LIGHTS: tauri::LogicalPosition<f64> = tauri::LogicalPosition { x: 
 
 /// Crée la fenêtre, cachée jusqu'au chargement du renderer (`show` : la montrer alors ; un
 /// lancement au démarrage de Windows reste dans le tray).
+#[cfg(desktop)]
 pub fn create(app: &AppHandle, show: bool) -> tauri::Result<WebviewWindow> {
     let builder = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::App("index.html".into()))
         .title("Daftr")
@@ -45,8 +50,53 @@ pub fn create(app: &AppHandle, show: bool) -> tauri::Result<WebviewWindow> {
     Ok(window)
 }
 
+/// Crée la vue de l'app, plein écran.
+#[cfg(mobile)]
+pub fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+    let window =
+        WebviewWindowBuilder::new(app, MAIN, WebviewUrl::App("index.html".into())).build()?;
+    paint_theme_background(&window);
+    set_text_size(&window, &desktop(app).services.settings.current());
+    Ok(window)
+}
+
+/// Applique la taille du texte des réglages.
+#[cfg(mobile)]
+pub fn apply_text_size(app: &AppHandle, settings: &AppSettings) {
+    if let Some(window) = app.get_webview_window(MAIN) {
+        set_text_size(&window, settings);
+    }
+}
+
+/// La vue web agrandit les textes sans toucher aux dimensions de l'interface.
+#[cfg(target_os = "android")]
+fn set_text_size(window: &WebviewWindow, settings: &AppSettings) {
+    let percent = i32::try_from(settings.text_size_percent).unwrap_or(100);
+    let sent = window.with_webview(move |webview| {
+        webview.jni_handle().exec(move |env, activity, webview| {
+            let result = env.call_method(
+                activity,
+                "setTextSize",
+                "(Landroid/webkit/WebView;I)V",
+                &[webview.into(), percent.into()],
+            );
+            if let Err(error) = result {
+                // Une exception Java laissée en attente ferait échouer l'appel suivant
+                let _ = env.exception_clear();
+                tracing::warn!(%error, "taille du texte non appliquée");
+            }
+        });
+    });
+    if let Err(error) = sent {
+        tracing::warn!(%error, "taille du texte non transmise");
+    }
+}
+
+#[cfg(all(mobile, not(target_os = "android")))]
+fn set_text_size(_window: &WebviewWindow, _settings: &AppSettings) {}
+
 /// Sans décorations : la barre d'onglets dessine les boutons de la fenêtre.
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(desktop, not(target_os = "macos")))]
 fn title_bar(
     builder: WebviewWindowBuilder<'_, Wry, AppHandle>,
 ) -> WebviewWindowBuilder<'_, Wry, AppHandle> {
@@ -67,6 +117,7 @@ fn title_bar(
 }
 
 /// Montre la fenêtre principale (la recrée si elle a été détruite).
+#[cfg(desktop)]
 pub fn show(app: &AppHandle) {
     let Some(window) = app.get_webview_window(MAIN) else {
         if let Err(error) = create(app, true) {
@@ -84,16 +135,35 @@ pub fn show(app: &AppHandle) {
 }
 
 /// Montre la fenêtre et ouvre ses réglages.
+#[cfg(desktop)]
 pub fn open_settings(app: &AppHandle) {
     show(app);
     emit_to(app, MAIN, OPEN_SETTINGS, ());
 }
 
+/// Applique le zoom des réglages à la fenêtre principale, si elle existe.
+#[cfg(desktop)]
+pub fn apply_zoom(app: &AppHandle, settings: &AppSettings) {
+    if let Some(window) = app.get_webview_window(MAIN) {
+        set_zoom(&window, settings);
+    }
+}
+
+#[cfg(desktop)]
+fn set_zoom(window: &WebviewWindow, settings: &AppSettings) {
+    if let Err(error) = window.set_zoom(settings.zoom_factor()) {
+        tracing::warn!(%error, "zoom non appliqué");
+    }
+}
+
+#[cfg(desktop)]
 fn on_page_load(window: &WebviewWindow, event: PageLoadEvent, show: bool) {
     if event != PageLoadEvent::Finished {
         return;
     }
     let app = window.app_handle();
+    // Avant de montrer la fenêtre : elle s'affiche directement à la bonne taille
+    set_zoom(window, &desktop(app).services.settings.current());
     // Un rechargement du renderer ne doit ni remontrer la fenêtre ni rouvrir les fichiers
     if desktop(app).take_launch_files() {
         if show && let Err(error) = window.show() {
@@ -107,6 +177,7 @@ fn on_page_load(window: &WebviewWindow, event: PageLoadEvent, show: bool) {
 }
 
 /// Fermer la fenêtre la cache seulement : l'app vit dans le tray.
+#[cfg(desktop)]
 fn on_window_event(window: &WebviewWindow, event: &WindowEvent) {
     if let WindowEvent::CloseRequested { api, .. } = event
         && !desktop(window.app_handle()).is_quitting()

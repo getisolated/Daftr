@@ -18,6 +18,7 @@ export class TabsService {
   private readonly settings = inject(SettingsService);
   private readonly _tabs = signal<Tab[]>([]);
   private readonly _activeIndex = signal<number>(-1);
+  private readonly _openings = signal(0);
   private _initialized = false;
 
   constructor() {
@@ -31,6 +32,8 @@ export class TabsService {
 
   readonly tabs = this._tabs.asReadonly();
   readonly activeIndex = this._activeIndex.asReadonly();
+  /** Incremented each time a note is opened or its tab picked, even when it already was the active one. */
+  readonly openings = this._openings.asReadonly();
 
   readonly activeTab = computed<Tab | null>(() => {
     const idx = this._activeIndex();
@@ -110,6 +113,7 @@ export class TabsService {
     const result = openTab(this._tabs(), tab, temporary);
     this._tabs.set(result.tabs);
     this._activeIndex.set(result.activeIndex);
+    this._openings.update(count => count + 1);
     this.persist();
   }
 
@@ -209,6 +213,7 @@ export class TabsService {
   setActiveIndex(index: number): void {
     if (index >= 0 && index < this._tabs().length) {
       this._activeIndex.set(index);
+      this._openings.update(count => count + 1);
       this.persist();
     }
   }

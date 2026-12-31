@@ -55,7 +55,7 @@
 
 .rows {
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden auto;
   scrollbar-width: thin;
   scrollbar-color: var(--daftr-scrollbar) transparent;
 }
@@ -166,11 +166,11 @@
   &[data-tone='busy'] svg { animation: spin 1.2s linear infinite; }
   &[data-tone='warning'] { color: #d9a13b; }
   &[data-tone='error'] { color: var(--daftr-danger); }
-
-  // The status after it ("N", spinner) sits next to it instead of sharing the free space
-  & + .status,
-  & + .spinner { margin-left: 4px; }
 }
+
+// Only the first indicator takes the free space: the badge following a status ("!", "N", spinner) sits next to it
+.status ~ .share-badge,
+.spinner ~ .share-badge { margin-left: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .share-badge[data-tone='busy'] svg { animation: none; }
