@@ -51,7 +51,7 @@ impl SqliteStore {
     }
 
     fn prepare(mut connection: Connection, path: Option<&Path>) -> AppResult<Self> {
-        schema::configure(&connection).map_err(AppError::storage)?;
+        schema::configure(&mut connection).map_err(AppError::storage)?;
         schema::migrate(&mut connection, path)?;
         sync::purge_deleted(&connection).map_err(AppError::storage)?;
         Ok(Self {
