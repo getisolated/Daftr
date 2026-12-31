@@ -205,7 +205,7 @@ describe('table actions on the editor', () => {
     const doc = '| a | b |\n|---|---|\n| c | d |\n| e | f |';
     const view = createView(doc, doc.indexOf(cell));
     const info = describeTableAtCursor(view.state)!;
-    const disabled = tableMenu(key => key, info).flatMap(entry => ('id' in entry && entry.disabled ? [entry.id] : []));
+    const disabled = tableMenu(key => key, info).flatMap(group => group.children ?? []).filter(item => item.disabled).map(item => item.id);
 
     for (const action of refused) {
       expect(applyTableAction(view, action)).toBe(false);

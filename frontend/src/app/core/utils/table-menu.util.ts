@@ -1,6 +1,6 @@
 import type { Translator } from '../i18n/translate';
 import { TableAction, TableCursorInfo, canMoveInTable } from '../../shared/codemirror/table-extension';
-import type { ContextMenuEntry, ContextMenuItem } from '../../shared/context-menu/context-menu.component';
+import type { ContextMenuItem } from '../../shared/context-menu/context-menu.component';
 
 export const TABLE_ACTION_PREFIX = 'table:';
 
@@ -18,26 +18,35 @@ const ACTION_ICONS: Record<TableAction, string> = {
   alignRight: 'M4 6h16M10 12h10M7 18h13',
 };
 
-/** Context-menu entries of a table cell: they act on its row and on its column. */
-export function tableMenu(t: Translator, cell: TableCursorInfo): ContextMenuEntry[] {
+const ICON_INSERT = 'M12 5v14M5 12h14';
+const ICON_DELETE = 'M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2';
+const ICON_MOVE = 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3';
+
+/** Context-menu entries of a table cell: they act on its row and on its column, one submenu per kind of action. */
+export function tableMenu(t: Translator, cell: TableCursorInfo): ContextMenuItem[] {
   const item = (action: TableAction, label: string, enabled = true): ContextMenuItem => ({
     id: `${TABLE_ACTION_PREFIX}${action}`, label, icon: ACTION_ICONS[action], disabled: !enabled,
   });
 
   return [
-    item('addColumn', t('editor.menu.table.insertColumnRight')),
-    item('addRow', t('editor.menu.table.insertRowBelow')),
-    { divider: true },
-    item('deleteColumn', t('editor.menu.table.deleteColumn'), cell.columnCount > 1),
-    item('deleteRow', t('editor.menu.table.deleteRow'), cell.row > 0),
-    { divider: true },
-    item('moveColumnLeft', t('editor.menu.table.moveColumnLeft'), canMoveInTable(cell, 'moveColumnLeft')),
-    item('moveColumnRight', t('editor.menu.table.moveColumnRight'), canMoveInTable(cell, 'moveColumnRight')),
-    item('moveRowUp', t('editor.menu.table.moveRowUp'), canMoveInTable(cell, 'moveRowUp')),
-    item('moveRowDown', t('editor.menu.table.moveRowDown'), canMoveInTable(cell, 'moveRowDown')),
-    { divider: true },
-    item('alignLeft', t('editor.menu.table.alignLeft')),
-    item('alignCenter', t('editor.menu.table.alignCenter')),
-    item('alignRight', t('editor.menu.table.alignRight')),
+    { id: 'table-insert', label: t('editor.menu.table.insert'), icon: ICON_INSERT, children: [
+      item('addColumn', t('editor.menu.table.insertColumnRight')),
+      item('addRow', t('editor.menu.table.insertRowBelow')),
+    ] },
+    { id: 'table-delete', label: t('editor.menu.table.delete'), icon: ICON_DELETE, children: [
+      item('deleteColumn', t('editor.menu.table.deleteColumn'), cell.columnCount > 1),
+      item('deleteRow', t('editor.menu.table.deleteRow'), cell.row > 0),
+    ] },
+    { id: 'table-move', label: t('editor.menu.table.move'), icon: ICON_MOVE, children: [
+      item('moveColumnLeft', t('editor.menu.table.moveColumnLeft'), canMoveInTable(cell, 'moveColumnLeft')),
+      item('moveColumnRight', t('editor.menu.table.moveColumnRight'), canMoveInTable(cell, 'moveColumnRight')),
+      item('moveRowUp', t('editor.menu.table.moveRowUp'), canMoveInTable(cell, 'moveRowUp')),
+      item('moveRowDown', t('editor.menu.table.moveRowDown'), canMoveInTable(cell, 'moveRowDown')),
+    ] },
+    { id: 'table-align', label: t('editor.menu.table.align'), icon: ACTION_ICONS.alignLeft, children: [
+      item('alignLeft', t('editor.menu.table.alignLeft')),
+      item('alignCenter', t('editor.menu.table.alignCenter')),
+      item('alignRight', t('editor.menu.table.alignRight')),
+    ] },
   ];
 }
